@@ -1,6 +1,20 @@
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const home = document.querySelector('body.studio[data-screen="home"]');
 const variant = ['shift','axis','desk'].find(key=>home?.classList.contains(key));
+// WebKit can keep :focus-visible on the opener when a touch-opened dialog closes.
+// Track the interaction without changing native focus, including focus restoration.
+if (document.body.matches('.studio.shift')) {
+  const body = document.body;
+  document.addEventListener('pointerdown', () => {
+    body.toggleAttribute('data-pointer-focus', true);
+  }, {capture: true, passive: true});
+  document.addEventListener('keydown', event => {
+    // Typing with the on-screen keyboard is still part of the touch interaction.
+    if (event.key === 'Tab' || !event.target.matches?.('input, textarea, [contenteditable]')) {
+      body.removeAttribute('data-pointer-focus');
+    }
+  }, true);
+}
 try {
   if (variant) sessionStorage.setItem('cmteh-studio', variant);
   else {

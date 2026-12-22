@@ -8,12 +8,27 @@ body.studio.shift {
   --round: 14px;
   --outline: var(--pill);
   --control-border: #b6bdc1;
-  --focus-ring: #1265ac;
+  --focus-ring: #906500;
 }
 .shift ::selection { background: #ffe486; color: var(--ink) }
-/* The surrounding search form already draws the focus ring. */
 @media (forced-colors: none) {
+  /* The search form already indicates focus. Keep keyboard and high-contrast
+     navigation intact when suppressing the legacy :focus-visible outlines. */
   .studio.shift :is(.st-find, .shift-search .search-box):focus-within #header-article-search:focus { outline: none }
+  body.studio.shift[data-pointer-focus] :focus,
+  body.studio.shift[data-pointer-focus] .file-button:focus-within,
+  body.studio.shift[data-pointer-focus] .item-stores label:focus-within {
+    outline: none !important;
+  }
+  body.studio.shift[data-pointer-focus] .lead-form :is(input,textarea):focus {
+    box-shadow: none;
+  }
+  body.studio.shift[data-pointer-focus] :is(input:not([type]),input[type=text],input[type=email],input[type=tel],textarea,select):focus:not([aria-invalid=true]) {
+    border-color: #817456 !important;
+  }
+  body.studio.shift :is(a,button,summary,label) {
+    -webkit-tap-highlight-color: rgb(255 205 35 / 14%);
+  }
 }
 @media(max-width:820px) {
   .studio.shift .yard:focus-within { z-index: 1 }
