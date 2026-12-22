@@ -1,4 +1,4 @@
-import { bindProductActions } from '../storefront.mjs?v=20261222-1';
+import { bindProductActions } from '../storefront.mjs?v=20261222-2';
 import { setupCatalogView } from '../evolution.js?v=12';
 
 const units = new Set(['engine','hydraulics','transmission','filters','fuel','cooling','attachments','electrical','bearings','seals','belts']);

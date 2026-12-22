@@ -136,6 +136,16 @@ run(async b=>{
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width,id+' width '+width);
    if(width===390||width===820){
      const menu=p.locator('.catalog-menu summary');
+     if(id==='shift'){
+       assert(await menu.isHidden());
+       await p.click('.menu-toggle');
+       for(const path of ['/catalog','/parts-list','/brands','/articles']){
+         await p.locator('.main-nav a[href="'+path+'"]').click({trial:true});
+       }
+       await p.keyboard.press('Escape');
+       assert(await p.locator('.main-nav').isHidden());
+       continue;
+     }
      await menu.click();
      await p.locator('.catalog-menu-panel a[href="/brand/john-deere"]').click({trial:true});
      await p.locator('.catalog-menu-panel a[href="/category/belts"]').click({trial:true});

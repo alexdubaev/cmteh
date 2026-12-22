@@ -120,7 +120,12 @@
   .list-sku { gap: 12px }
   .list-sku b { font-size: 21px }
 }
-@media(max-width:1180px) { .shift-inner .list .list-work { grid-template-columns: minmax(0,1fr) } }
+@media(max-width:1180px) {
+  .shift-inner .list .list-work { grid-template-columns: minmax(0,1fr) }
+  .shift-inner #main-content .list .list-jump { display: inline-flex; align-items: center; padding: 10px 0 }
+  /* A hundred rows can put the form more than 20,000 pixels below the list. */
+  html:has(.shift-inner .list [data-ready]:not([hidden])) { scroll-behavior: auto }
+}
 @media(max-width:900px) {
   .shift-inner #main-content .list .info-scene { right: -40vw; bottom: 0; left: auto; width: 170vw; opacity: .5 }
   .shift-inner #main-content .list .list-intro { padding: 24px 0 34px }
@@ -137,9 +142,11 @@
   .shift-inner .list .list-file label { width: 100%; justify-content: space-between }
   .shift-inner #main-content .list select { height: 46px; font-size: 16px }
   .shift-inner .list .list-bar-acts { margin: 0 }
-  .shift-inner .list .list-tabs { gap: 22px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
-  .shift-inner .list .list-tabs button { flex: none; min-height: 46px; margin: 0; white-space: nowrap }
-  .shift-inner #main-content .list .list-jump { display: inline-flex; align-items: center; padding: 10px 0 }
+  .shift-inner .list .list-tabs { flex-wrap: wrap; gap: 0 18px }
+  .shift-inner .list .list-tabs button { min-height: 46px; margin: 0; padding-block: 9px; font-size: 15px }
+  .shift-inner .list .list-bar-acts { flex-wrap: wrap; row-gap: 0 }
+  .shift-inner .list .list-file label { flex-wrap: wrap }
+  .shift-inner #main-content .list .list-file select { max-width: 100% }
   .list-table, .list-table tbody { display: block }
   .list-table thead { display: none }
   .list-table tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; align-items: center; margin-inline: calc((100% - 100vw)/2); padding: 16px calc((100vw - 100%)/2); border-top: 1px solid var(--edge) }
