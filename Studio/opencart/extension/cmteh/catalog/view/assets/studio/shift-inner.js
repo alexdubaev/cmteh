@@ -4,8 +4,6 @@
     if (['axis', 'desk'].includes(sessionStorage.getItem('cmteh-studio'))) return;
   } catch {}
   document.body.classList.add('studio', 'shift', 'shift-inner');
-  document.body.dataset.studioName = document.currentScript.dataset.shiftName;
-  document.title = document.body.dataset.studioName + ' · ' + document.title;
 
   const header = document.querySelector('.site-header');
   const nav = header.querySelector('.main-nav');

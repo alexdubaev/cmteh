@@ -9,7 +9,7 @@
 </div></section>
 <section class="info-part"><div class="shell">
   {% if brands %}{{ part.marks(brands, assets) }}{% endif %}
-  <div class="info-rest"><div><b>{{ brands ? 'Нет нужной марки?' : 'В каталоге пока нет опубликованных брендов' }}</b><p>Каталог пополняется. Отправьте артикулы списком, менеджер проверит, можем ли мы их поставить.</p></div><a class="item-btn" href="/parts-list">Отправить список</a></div>
+  <div class="info-rest"><div><b>{{ brands ? 'Нет нужной марки?' : 'В каталоге пока нет опубликованных брендов' }}</b><p>Пришлите артикулы и укажите производителя. Мы проверим, можно ли заказать эти детали.</p></div><a class="item-btn" href="/parts-list">Отправить список</a></div>
 </div></section>
 {% include templates ~ 'sections-shift.twig' with {content: landing, sections: landing.sections|default([])} %}
 </div>

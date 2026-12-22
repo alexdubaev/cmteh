@@ -172,7 +172,7 @@ export function setupPartsList(root, { prefill = new URLSearchParams(location.se
       rows = data.rows; page = 0; render(); results.hidden = false;
       root.querySelector('[data-result-count]').textContent = 'Проверено строк: ' + rows.length;
       const found = rows.filter((row) => row.products.length).length;
-      root.querySelector('[data-result-summary]').textContent = 'С предложениями: ' + found + ' · Без предложений: ' + (rows.length - found) + (data.partial ? '. Показана часть предложений; остальные уточните у менеджера.' : '');
+      root.querySelector('[data-result-summary]').textContent = 'С предложениями: ' + found + ' · Без предложений: ' + (rows.length - found) + (data.partial ? '. Показана часть предложений. Для полного расчёта отправьте список.' : '');
       message('[data-list-message]', '');
     } catch (error) {
       if (checking === request) message('[data-list-message]', error.message || 'Не удалось проверить список. Повторите попытку.', true);
@@ -190,20 +190,20 @@ export function setupPartsList(root, { prefill = new URLSearchParams(location.se
       const card = node('article', '', 'list-result panel'); card.dataset.resultRow = '';
       const heading = node('div', '', 'list-result-heading');
       heading.append(node('h3', (row.index + 1) + '. ' + row.article), node('span', row.quantity + ' шт.')); card.append(heading);
-      if (!row.products.length) card.append(node('p', row.more_matches ? 'Проверка этой строки ограничена. Уточните у менеджера.' : 'В каталоге не найдено'));
+      if (!row.products.length) card.append(node('p', row.more_matches ? 'Для ручной проверки оставьте эту строку в заявке.' : 'В каталоге не найдено'));
       else {
         if (row.status === 'ambiguous') card.append(node('p', 'Найдено несколько предложений. Выберите нужный товар.'));
         for (const product of row.products) {
           const offer = node('div', '', 'list-offer');
           const info = node('div');
           const link = node('a', product.title); link.href = '/product/' + encodeURIComponent(product.slug);
-          info.append(node('strong', product.brand || 'Бренд не указан'), link, node('span', product.sku), node('small', { in_stock: 'В наличии', on_request: 'Под заказ', out_of_stock: 'Нет в наличии' }[product.availability_status] || 'Наличие уточняется'));
+          info.append(node('strong', product.brand || 'Бренд не указан'), link, node('span', product.sku), node('small', { in_stock: 'В наличии', on_request: 'Под заказ', out_of_stock: 'Нет в наличии' }[product.availability_status] || 'Наличие по запросу'));
           const action = node('div', '', 'list-offer-action');
           const choices = product.inventory_managed ? product.offers : [null];
           for (const choice of choices) {
             const group = node('div', '', 'list-warehouse-choice');
             if (choice) group.append(node('strong', choice.warehouse.name + (choice.warehouse.city ? ', ' + choice.warehouse.city : '')),
-              node('span', (choice.price === null ? 'Цена по запросу' : choice.price.replace('.', ',') + ' ₽') + ' · ' + (choice.delivery_term || 'Срок уточнит менеджер')));
+              node('span', (choice.price === null ? 'Цена по запросу' : choice.price.replace('.', ',') + ' ₽') + ' · ' + (choice.delivery_term || 'Срок по запросу')));
             const button = node('button', choice ? 'Выбрать склад' : 'В корзину', 'button secondary'); button.type = 'button';
             if (choice && choice.availability_status !== 'in_stock') { button.disabled = true; button.textContent = 'Нет в наличии'; }
             const feedback = node('span', '', 'list-add-feedback'); feedback.setAttribute('role', 'status');
@@ -215,11 +215,11 @@ export function setupPartsList(root, { prefill = new URLSearchParams(location.se
             });
             group.append(button, feedback); action.append(group);
           }
-          if (product.inventory_managed && !choices.length) action.append(node('span', 'Предложения уточнит менеджер'));
+          if (product.inventory_managed && !choices.length) action.append(node('span', 'Отправьте заявку для расчёта'));
           offer.append(info, action); card.append(offer);
         }
       }
-      if (row.more_matches) card.append(node('p', 'Выдача ограничена. Остальные предложения уточните у менеджера.'));
+      if (row.more_matches) card.append(node('p', 'Чтобы получить все предложения, отправьте список.'));
       return card;
     }));
     root.querySelector('[data-results-page]').textContent = (page + 1) + ' / ' + Math.ceil(rows.length / 50);

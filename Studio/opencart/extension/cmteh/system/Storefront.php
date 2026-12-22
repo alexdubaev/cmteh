@@ -507,7 +507,8 @@ final class Storefront
                 'status' => $status,
                 'params' => [],
                 'jsonLd' => [],
-                'meta' => ['title' => $title, 'robots' => 'noindex,follow'],
+                'meta' => ['title' => $title, 'robots' => 'noindex,follow',
+                    'description' => $status >= 500 ? 'Попробуйте открыть страницу позже.' : 'Проверьте адрес или найдите запчасть в каталоге по артикулу.'],
             ]);
         } catch (Throwable) {
             $this->send($status, 'text/html; charset=utf-8', '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
@@ -697,7 +698,7 @@ final class Storefront
     /** Facts about the company from the site record and links to the main sections (llms.txt convention). */
     private function llms(): string
     {
-        $site = $this->catalog()->content('site') ?? [];
+        $site = StorefrontCopy::site($this->catalog()->content('site') ?? []);
         $text = static fn(string $key): string => is_string($site[$key] ?? null) ? trim(preg_replace('/\s+/u', ' ', $site[$key])) : '';
         $origin = Database::siteUrl();
         $lines = ['# ' . ($text('company_name') ?: ($text('short_name') ?: 'Каталог запчастей')), ''];
@@ -708,8 +709,15 @@ final class Storefront
         $facts = [
             'Компания' => $text('short_name'), 'Город' => $text('city'), 'Адрес' => $text('address'),
             'Телефон' => $text('phone'), 'Email' => $text('email'), 'Режим работы' => $text('working_hours'),
-            'ИНН' => $text('inn'), 'ОГРН' => $text('ogrn'),
+            'Юридический адрес' => $text('legal_address'),
+            'ИНН' => $text('inn'), 'КПП' => $text('kpp'), 'ОГРН' => $text('ogrn'),
         ];
+        $number = 1;
+        foreach (is_array($site['phones'] ?? null) ? $site['phones'] : [] as $phone) {
+            if (CatalogInput::phoneHref($phone['phone'] ?? null)) {
+                $facts['Телефон ' . ++$number] = $phone['phone'];
+            }
+        }
         $lines[] = '## Компания';
         foreach (array_filter($facts) as $label => $value) {
             $lines[] = "- $label: $value";

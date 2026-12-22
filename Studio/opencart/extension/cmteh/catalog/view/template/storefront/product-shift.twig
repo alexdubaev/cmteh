@@ -44,7 +44,7 @@
       </nav>
       <div class="item-hero">
         <div class="item-id">
-          <h1><span class="item-sku{{ product.sku|length > 16 ? ' longest' : (product.sku|length > 9 ? ' long' : '') }}">{{ product.sku }}</span> {{ heading|replace({'-': '‑'}) }}</h1>
+          <h1><span class="item-sku{{ product.sku|length > 16 ? ' longest' : (product.sku|length > 9 ? ' long' : '') }}">{{ product.sku }}</span> {{ model.product_label|default('')|replace({'-': '‑'}) }}</h1>
           <div class="item-under">
             <strong>{{ offers and product.availability_status != 'in_stock' ? 'Под заказ' : ui.status(product.availability_status) }}{% if ui.part(product.part_type|default(''))|trim %}, {{ ui.part(product.part_type)|lower }}{% endif %}</strong>
             <span class="item-copy"><button class="item-btn small" type="button" data-copy="{{ product.sku }}"><i class="item-i copy" aria-hidden="true"></i>Скопировать артикул</button><span class="copy-article-feedback" role="status"></span></span>
@@ -68,17 +68,17 @@
                 data-offer-id="{{ offer.offer_id }}" data-offer-version="{{ offer.offer_version }}" data-warehouse-code="{{ offer.warehouse.code }}" data-warehouse-name="{{ offer.warehouse.name }}"
                 data-warehouse-city="{{ offer.warehouse.city }}" data-delivery-term="{{ offer.delivery_term }}" data-price="{{ offer.price }}">
                 <b>{{ offer.warehouse.name }}</b><b class="cost">{{ offer.price is not null ? part.money(offer.price, '₽') : 'По запросу' }}</b>
-                <small>{{ offer.availability_status == 'in_stock' ? 'В наличии' : 'Под заказ' }}, {{ offer.delivery_term ?: 'срок уточнит менеджер' }}</small></label>
+                <small>{{ offer.availability_status == 'in_stock' ? 'В наличии' : 'Под заказ' }}, {{ offer.delivery_term ?: 'срок по запросу' }}</small></label>
             {% else %}
               <label><input type="radio" name="store" value="" checked data-price="{{ fixed ? product.price }}" data-symbol="{{ symbols[product.currency|default('')]|default(product.currency|default('')) }}">
                 <b>Наличие и срок</b><b class="cost">{{ fixed ? ui.price(product) : 'По запросу' }}</b>
-                <small>{{ product.availability_status|default('') ? ui.status(product.availability_status) ~ ', срок уточнит менеджер' : 'Уточнит менеджер' }}</small></label>
+                <small>{{ product.availability_status|default('') ? ui.status(product.availability_status) ~ ', срок по запросу' : 'Для расчёта укажите количество' }}</small></label>
             {% endfor %}
           </fieldset>
           <div class="item-sum"><span>Сумма</span><output data-sum>{{ offers ? (offers[chosen].price is not null ? part.money(offers[chosen].price, '₽') : 'По запросу') : (fixed ? ui.price(product) : 'По запросу') }}</output></div>
           <div class="item-line">{{ part.quantity(product.sku) }}
             {% if managed and not offers %}
-              <button class="item-btn main" type="button" data-ask="Уточните цену и срок поставки.">Запросить</button>
+              <button class="item-btn main" type="button" data-ask="Сообщите цену и срок поставки.">Запросить</button>
             {% else %}
               {% set offer = offers[chosen]|default(null) %}
               <button class="item-btn main cart" type="button" data-add-article="{{ product.sku }}" data-title="{{ product.title }}" data-brand="{{ product.brand }}" data-product-id="{{ product.id }}"
@@ -97,9 +97,9 @@
         {% set full = product.full_description_html|default('')|striptags|trim != '' %}
         {% if product.short_description|default('')|trim %}<p>{{ product.short_description }}</p>{% endif %}
         {# The catalog boundary supplies separately named, sanitized HTML when present. #}
-        {% if full %}{{ product.full_description_html|raw }}{% elseif not product.short_description|default('')|trim %}<p>{{ heading }}. Подробности по артикулу {{ product.sku }} уточнит менеджер.</p>{% endif %}
+        {% if full %}{{ product.full_description_html|raw }}{% elseif not product.short_description|default('')|trim %}<p>{{ heading }}. Для проверки совместимости укажите модель и серийный номер машины.</p>{% endif %}
       </div></section>
-      <section><h2>Подходит для техники</h2>
+      <section><h2>{{ machines ? 'Подходит для техники' : 'Проверка совместимости' }}</h2>
         {% if machines %}<ul class="item-machines">{% for machine in machines %}<li>{{ machine }}</li>{% endfor %}</ul>{% endif %}
         <form class="item-fit" data-fit><label>Проверить совместимость: модель и серийный номер<input name="machine" maxlength="200" placeholder="Например, номер с таблички" autocomplete="off" required></label><button class="item-btn" type="submit">Проверить</button></form>
       </section>

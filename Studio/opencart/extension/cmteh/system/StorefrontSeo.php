@@ -124,7 +124,7 @@ final class StorefrontSeo
         $title = (string) ($product['title'] ?? '');
         $brand = (string) ($product['brand'] ?? '');
         $sku = (string) ($product['sku'] ?? '');
-        $window = mb_substr($text, 0, self::DESCRIPTION_LIMIT);
+        $window = self::clip($text);
         $hasBrand = $brand === '' || mb_stripos($window, $brand) !== false;
         $hasSku = $sku === '' || mb_stripos($window, $sku) !== false;
         $lead = '';
@@ -206,6 +206,8 @@ final class StorefrontSeo
         }
         $phone = $site['phone'] ?? null;
 
+        $numbers = array_values(array_filter(array_merge([$phone], array_column($site['phones'] ?? [], 'phone'))));
+
         return $this->entity('Organization', [
             '@id' => $url . '#organization', 'url' => $url,
             'name' => $brand ?: $legal,
@@ -215,7 +217,7 @@ final class StorefrontSeo
             'email' => $site['email'] ?? null, 'telephone' => $phone,
             'address' => $postal,
             'contactPoint' => ($phone || !empty($site['email'])) ? array_filter([
-                '@type' => 'ContactPoint', 'contactType' => 'sales', 'telephone' => $phone,
+                '@type' => 'ContactPoint', 'contactType' => 'sales', 'telephone' => count($numbers) > 1 ? $numbers : $phone,
                 'email' => $site['email'] ?? null, 'areaServed' => 'RU', 'availableLanguage' => 'ru',
             ], static fn(mixed $value): bool => $value !== null && $value !== '') : null,
             'taxID' => $site['inn'] ?? null,
@@ -271,7 +273,7 @@ final class StorefrontSeo
             'mpn' => $product['mpn'] ?? null,
             'brand' => empty($product['brand_slug']) || empty($product['brand']) ? null
                 : ['@type' => 'Brand', '@id' => $this->url('/brand/' . $product['brand_slug']) . '#brand', 'name' => $product['brand']],
-            'description' => self::text(($product['short_description'] ?? '') ?: ($product['full_description'] ?? '')),
+            'description' => self::blockText(($product['short_description'] ?? '') ?: ($product['full_description'] ?? '')),
             'image' => $image === null ? null : [$image],
             'additionalProperty' => $specifications,
         ]);
@@ -300,8 +302,8 @@ final class StorefrontSeo
 
     public function collection(array $record, array $products, string $type, string $url): array
     {
-        $name = $record['h1'] ?? ($type === 'brand' ? $record['name'] : $record['title']);
-        $description = self::text(($record['intro'] ?? '') ?: ($record['description'] ?? ''));
+        $name = $type === 'brand' ? 'Запчасти ' . $record['name'] : (($record['h1'] ?? '') ?: ($record['title'] ?? 'Каталог'));
+        $description = self::text(($record['intro'] ?? '') ?: (($record['description'] ?? '') ?: ($record['seo_description'] ?? '')));
         $items = [];
         foreach ($products as $product) {
             $itemUrl = $this->canonical('/product/' . $product['slug'], $product['canonical_url']);
@@ -313,7 +315,7 @@ final class StorefrontSeo
         $page = $this->entity('CollectionPage', [
             '@id' => $url . '#collection', 'url' => $url, 'name' => $name,
             'description' => $description,
-            'mainEntity' => ['@type' => 'ItemList', 'itemListElement' => $items],
+            'mainEntity' => $items ? ['@type' => 'ItemList', 'itemListElement' => $items] : null,
         ]);
         if ($type !== 'brand') {
             return $page;
@@ -321,7 +323,7 @@ final class StorefrontSeo
         unset($page['@context']);
 
         $brand = array_filter(
-            ['@type' => 'Brand', '@id' => $url . '#brand', 'name' => $name, 'description' => $description],
+            ['@type' => 'Brand', '@id' => $this->url('/brand/' . $record['slug']) . '#brand', 'name' => $record['name'], 'description' => $description],
             static fn(mixed $value): bool => $value !== ''
         );
 

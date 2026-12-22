@@ -1,7 +1,7 @@
 {% autoescape 'html' %}
 {% set studioPreview = studio is defined %}
 {% set studio = studio|default('shift') %}
-{% set shiftName = 'V5 — Ночная смена' %}
+{% set shiftName = 'Запчасти для спецтехники' %}
 {% set assets = '/extension/cmteh/catalog/view/assets/' %}
 {% set templates = 'extension/cmteh/catalog/view/template/storefront/' %}
 {% set screens = {home: 'home', catalog: 'catalog', brands: 'brands', brand: 'collection', category: 'collection', product: 'product', articles: 'articles', article: 'article', page: 'content', request: 'request', 'parts-list': 'parts-list', not_found: 'error', error: 'error'} %}
@@ -23,7 +23,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if page == 'home' and studio == 'shift' %}{{ shiftName }} · {% endif %}{{ title }}</title>
+  <title>{{ title }}</title>
   {% if site.yandex_verification|default('') %}<meta name="yandex-verification" content="{{ site.yandex_verification }}">{% endif %}
   {% if site.google_site_verification|default('') %}<meta name="google-site-verification" content="{{ site.google_site_verification }}">{% endif %}
   {% if site.yandex_metrika_id|default('') or site.google_analytics_id|default('') %}<script defer src="{{ assets }}analytics.js?v=20261211-1" data-yandex-metrika-id="{{ site.yandex_metrika_id }}" data-google-analytics-id="{{ site.google_analytics_id }}"></script>{% endif %}
@@ -50,8 +50,8 @@
   <link rel="stylesheet" href="{{ assets }}storefront.css?v=20261111-1">
   <link rel="stylesheet" href="{{ assets }}v1-launch.css?v=20261211-3">
   <script type="module" src="{{ assets }}storefront.mjs?v=20261222-2"></script>
-  <script type="module" src="{{ assets }}request.mjs?v=20261211-2"></script>
-  <script type="module" src="{{ assets }}parts-list.mjs?v=20261211-3"></script>
+  <script type="module" src="{{ assets }}request.mjs?v=20261222-1"></script>
+  <script type="module" src="{{ assets }}parts-list.mjs?v=20261222-1"></script>
   <script defer src="{{ assets }}cookie-notice.js?v=20261211-1"></script>
   {% set graphs = jsonLd is iterable ? jsonLd : (jsonLd|default('') ? [jsonLd] : []) %}
   {% for graph in graphs %}<script type="application/ld+json">{{ graph|raw }}</script>{% endfor %}
@@ -88,8 +88,8 @@
 <body class="evolution{% if page == 'home' %} studio {{ studio }}{% endif %}" data-screen="{{ page }}"{{ night ? ' data-night' }}>
   <a class="skip-link" href="#main-content" tabindex="0">К основному содержимому</a>
   {% include templates ~ 'header.twig' %}
-  {% if page != 'home' %}<script src="{{ assets }}studio/shift-inner.js?v=5" data-shift-name="{{ shiftName }}"></script>{% endif %}
-  {% if page in ['catalog','category'] %}<script type="module" src="{{ assets }}studio/shift-catalog.mjs?v=5"></script>{% endif %}
+  {% if page != 'home' %}<script src="{{ assets }}studio/shift-inner.js?v=6"></script>{% endif %}
+  {% if page in ['catalog','category'] %}<script type="module" src="{{ assets }}studio/shift-catalog.mjs?v=6"></script>{% endif %}
   <main id="main-content" tabindex="-1">
     {% if night %}
       {% include templates ~ night ~ '.twig' %}

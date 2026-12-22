@@ -127,7 +127,7 @@ async function updateResults(url, push) {
     prepareFilters(page, main.querySelector('.filter-disclosure').open);
     const previousQuery = new URL(location.href).searchParams.get('q');
     if (push && url.href !== location.href) history.pushState(null, '', url);
-    document.title = document.body.dataset.studioName + ' · ' + doc.title;
+    document.title = doc.title;
     main.querySelector('.page-shell').replaceWith(page);
     if (field) main.querySelector(':is(.facet-form,.catalog-toolbar) :is(select,input:checked)[name="' + field + '"]')?.focus({preventScroll:true});
     if (previousQuery !== url.searchParams.get('q')) document.querySelector('#header-article-search').value = url.searchParams.get('q') || '';
