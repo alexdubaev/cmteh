@@ -8,6 +8,7 @@ use DOMDocument;
 use InvalidArgumentException;
 
 require_once __DIR__ . '/EditorialDefaults.php';
+require_once __DIR__ . '/StorefrontCopy.php';
 require_once __DIR__ . '/PhotoSize.php';
 
 final class StorefrontPages
@@ -83,6 +84,13 @@ final class StorefrontPages
         }
 
         [$page, $record] = $route;
+        $record = match ($page) {
+            'home' => StorefrontCopy::home($record),
+            'brand' => StorefrontCopy::brand($record),
+            'article' => StorefrontCopy::article($record),
+            'category', 'product' => $record,
+            default => StorefrontCopy::page(substr($path, 1), $record),
+        };
         $params = $this->params($rawParams);
         $searchResults = null;
         if ($page === 'catalog' && $openSingleResult && ($params['q'] ?? '') !== '') {
@@ -95,7 +103,7 @@ final class StorefrontPages
                 }
             }
         }
-        $site = self::htmlFields($this->catalog->content('site') ?? []);
+        $site = self::htmlFields(StorefrontCopy::site($this->catalog->content('site') ?? []));
         $site['logo_url'] = EditorialDefaults::imageUrl($site['logo'] ?? null);
         try {
             $site['yandex_map_src'] = CatalogInput::yandexMapEmbed($site['yandex_map_embed'] ?? '');
@@ -143,14 +151,18 @@ final class StorefrontPages
             $scope = $page === 'home' ? [] : [$page => $record['slug']];
             $key = $page === 'brand' ? 'category' : 'brand';
             // Keep the number of lookups bounded when stores add more manufacturers.
-            if (count($model[$facets]) <= 16) {
+            if ($page === 'brand') {
+                foreach ($model['categories'] as $idx => $category) {
+                    $model['categories'][$idx]['matches'] = $model['menu_totals']['category'][$category['slug']][$record['slug']] ?? 0;
+                }
+            } elseif (count($model[$facets]) <= 16) {
                 foreach ($model[$facets] as $idx => $facet) {
                     $preview = $this->catalog->products(
                         $scope + [$key => $facet['slug'], 'limit' => $page === 'home' ? 6 : 1]
                     );
                     $model[$facets][$idx]['matches'] = $preview['total'];
                     if ($page === 'home') {
-                        $model['by_brand'][$facet['slug']] = $preview['products'];
+                        $model['by_brand'][$facet['slug']] = array_map(StorefrontCopy::product(...), $preview['products']);
                     }
                 }
             }
@@ -164,13 +176,14 @@ final class StorefrontPages
                 if ($categoryLimit > 0) $model['home_categories'] = array_slice($model['home_categories'], 0, $categoryLimit);
                 $model['home_blocks'] = $this->homeBlocks($home['home_blocks'] ?? []);
                 $model += $this->catalog->products(['limit' => 6]);
+                $model['products'] = array_map(StorefrontCopy::product(...), $model['products']);
                 foreach (['about', 'payment', 'delivery'] as $slug) {
                     $info = $this->catalog->content('page', $slug);
                     if ($info && !empty($info['intro'])) {
-                        $model['guides'][$slug] = $info;
+                        $model['guides'][$slug] = StorefrontCopy::page($slug, $info);
                     }
                 }
-                $model['entries'] = array_map(self::htmlFields(...), $this->catalog->content('articles')['items']);
+                $model['entries'] = array_map(self::articleFields(...), $this->catalog->content('articles')['items']);
                 $meta['title'] = $meta['title'] ?: ($record['hero_title'] ?? '');
                 $meta['description'] = $meta['description'] ?: ($record['hero_text'] ?? '');
                 $meta['image'] ??= $home['hero_image_url'] ? (str_starts_with($home['hero_image_url'], '/') ? $this->seo->url($home['hero_image_url']) : $home['hero_image_url']) : null;
@@ -193,6 +206,9 @@ final class StorefrontPages
                 $model += $this->catalog->products([
                     $page => $record['slug'], 'page' => $params['page'], 'limit' => $page === 'brand' ? 12 : 24,
                 ]);
+                if ($page === 'category') {
+                    $record = self::categoryCopy($record, $model['categories'], $model['products']);
+                }
                 $model[$page] = $record;
                 $model['collection_path'] = StorefrontSeo::encodePath($path);
                 $name = $record['name'] ?? $record['title'];
@@ -202,7 +218,7 @@ final class StorefrontPages
                     if ($meta['description'] === '') {
                         $meta['description'] = 'Запчасти ' . $name . ' для спецтехники: поиск по артикулу'
                             . (($model['total'] ?? 0) > 0 ? ', в каталоге ' . $model['total'] . ' ' . self::positions((int) $model['total']) : '')
-                            . '. Цену и наличие уточняйте по запросу.';
+                            . '. Отправьте артикул и количество для расчёта.';
                     }
                 } else {
                     $meta['title'] = ($record['seo_title'] ?? '') ?: (($record['h1'] ?? '') ?: $name);
@@ -217,9 +233,11 @@ final class StorefrontPages
                     $record['description'] = $meta['description'];
                 }
                 $graphs[] = $this->seo->collection($record, $model['products'], $page, $meta['canonical']);
-                $graphs[] = $this->seo->breadcrumbs([$homeCrumb, $catalogCrumb, [$name, $meta['canonical']]]);
+                $parent = $page === 'brand' ? ['Бренды', $this->seo->url('/brands')] : $catalogCrumb;
+                $graphs[] = $this->seo->breadcrumbs([$homeCrumb, $parent, [$name, $meta['canonical']]]);
                 break;
             case 'product':
+                $record = StorefrontCopy::product($record);
                 $record['full_description_html'] = StorefrontSeo::descriptionHtml($record['full_description']);
                 $record['main_image_page'] = PhotoSize::url($record['main_image_url'] ?? null, PhotoSize::PAGE);
                 foreach ($record['images'] as &$image) {
@@ -229,12 +247,19 @@ final class StorefrontPages
                 unset($image);
                 $model['product'] = $record;
                 $model['heading'] = self::heading($record);
+                // The large SKU is already the first line of the product heading.
+                $sku = preg_quote($record['sku'], '~');
+                $label = preg_replace('~(?<![\p{L}\d])' . $sku . '(?![\p{L}\d])~iu', '', $model['heading']);
+                if ($record['sku'] === '1F-2771' && $record['title'] === 'Шарикоподшипник CAT 1F-2771(1F2771)') {
+                    $label = 'Шарикоподшипник Caterpillar';
+                }
+                $model['product_label'] = trim(preg_replace('/\s+/u', ' ', $label ?? '') ?? '');
                 $model['related'] = $this->relatedProducts($record);
                 $meta['title'] = ($record['seo_title'] ?? '') ?: $model['heading'];
                 $meta['description'] = ($record['seo_description'] ?? '') !== ''
                     ? StorefrontSeo::clip(StorefrontSeo::text($record['seo_description']))
                     : (($record['short_description'] ?? '') !== ''
-                        ? StorefrontSeo::clip(StorefrontSeo::text($record['short_description']))
+                        ? StorefrontSeo::productDescription($record, $record['short_description'])
                         : StorefrontSeo::productDescription($record, $record['full_description_html']));
                 $meta['image'] = !empty($record['main_image_url'])
                     ? $this->seo->url($record['main_image_url']) : $this->seo->assetUrl($record['main_image'] ?? null);
@@ -247,8 +272,12 @@ final class StorefrontPages
                         }
                     }
                 }
-                $graphs[] = $this->seo->product($record, $model['heading'], $meta['canonical'], $meta['image']);
+                $productName = trim($record['sku'] . ' ' . $model['product_label']);
+                $graphs[] = $this->seo->product($record, $productName, $meta['canonical'], $meta['image']);
                 $crumbs = [$homeCrumb, $catalogCrumb];
+                if (!empty($record['category']['slug'])) {
+                    $crumbs[] = [$record['category']['title'], $this->seo->url('/category/' . $record['category']['slug'])];
+                }
                 if (!empty($record['brand_slug']) && !empty($record['brand'])) {
                     $crumbs[] = [$record['brand'], $this->seo->url('/brand/' . $record['brand_slug'])];
                 }
@@ -257,7 +286,7 @@ final class StorefrontPages
                 break;
             case 'articles':
                 $articlePage = $this->catalog->content('articles', null, $params['page']);
-                $model += ['entries' => array_map(self::htmlFields(...), $articlePage['items'])] + $articlePage;
+                $model += ['entries' => array_map(self::articleFields(...), $articlePage['items'])] + $articlePage;
                 if (!$this->paginate($path, $params['page'], $model, $meta)) {
                     return null;
                 }
@@ -269,14 +298,14 @@ final class StorefrontPages
                 $model['relatedLinks'] = $this->articleCategoryLinks($record);
                 foreach ($this->catalog->content('articles')['items'] as $candidate) {
                     if ($candidate['id'] !== $record['id']) {
-                        $model['related'] = self::htmlFields($candidate);
+                        $model['related'] = self::articleFields($candidate);
                         break;
                     }
                 }
                 $meta['title'] = ($record['seo_title'] ?? '') ?: $record['title'];
                 $meta['description'] = ($record['seo_description'] ?? '') ?: (($record['excerpt'] ?? '') ?: $record['title']);
                 $meta['image'] ??= $this->editorialImage($record['cover_image'] ?? null, $record['cover_image_path'] ?? null);
-                $graphs[] = $this->seo->article($record, $site, $meta['canonical']);
+                $graphs[] = $this->seo->article($article, $site, $meta['canonical']);
                 $graphs[] = $this->seo->breadcrumbs([$homeCrumb, ['Статьи', $this->seo->url('/articles')], [$record['title'], $meta['canonical']]]);
                 break;
             case 'page':
@@ -288,7 +317,8 @@ final class StorefrontPages
                 }
                 break;
             case 'parts-list':
-                $meta['title'] = $meta['title'] ?: 'Список запчастей';
+                $meta['title'] = $meta['title'] ?: 'Расчёт стоимости запчастей по списку';
+                $meta['description'] = $meta['description'] ?: 'Вставьте артикулы из Excel или загрузите файл. Проверьте до 1000 строк и отправьте список запчастей на расчёт.';
                 $meta['robots'] = 'noindex,nofollow';
                 break;
             case 'request':
@@ -296,6 +326,16 @@ final class StorefrontPages
                 break;
         }
 
+        if ($page === 'catalog' && !$this->filtered($rawParams)) {
+            $graphs[] = $this->seo->collection($record, $model['products'], $page, $meta['canonical']);
+        }
+        if (in_array($page, ['page', 'brands', 'articles', 'catalog', 'request', 'parts-list'], true)) {
+            $label = $page === 'parts-list' ? 'Список запчастей' : (($record['title'] ?? '') ?: $meta['title']);
+            $graphs[] = $this->seo->breadcrumbs([$homeCrumb, [$label, $meta['canonical']]]);
+            if ($meta['description'] === '') {
+                $meta['description'] = StorefrontSeo::clip($label . '. ' . StorefrontSeo::blockText($record['content'] ?? ''));
+            }
+        }
         if ($page !== 'home' && !empty($site['company_name'])) {
             if ($meta['title'] === '') {
                 $meta['title'] = $site['company_name'];
@@ -311,6 +351,38 @@ final class StorefrontPages
         }
 
         return compact('page', 'params', 'model', 'site', 'navigation', 'meta', 'jsonLd') + ['status' => 200];
+    }
+
+    /** Qualify homonymous nodes by their nearest distinct branch, preserving the CMS label and slug. */
+    private static function categoryCopy(array $record, array $categories, array $products): array
+    {
+        $bySlug = array_column($categories, null, 'slug');
+        $label = static fn(array $item): string => rtrim($item['title'], '; ');
+        $title = $label($record);
+        if ($title === '9S-8009: 1 Заглушка с шестигранной резьбой 3') {
+            $title = 'Заглушка с шестигранной резьбой 9S-8009';
+        }
+        if (empty($record['h1'])) {
+            $matches = array_filter($categories, static fn(array $item): bool => $label($item) === $title);
+            $node = $record;
+            while (count($matches) > 1 && isset($bySlug[$node['parent_slug']])) {
+                $node = $bySlug[$node['parent_slug']];
+                $parent = $label($node);
+                $title .= ' · ' . $parent;
+                $matches = array_filter(array_map(static fn(array $item) => $bySlug[$item['parent_slug']] ?? null, $matches),
+                    static fn(?array $item): bool => $item !== null && $label($item) === $parent);
+                unset($bySlug[$node['slug']]);
+            }
+            $record['h1'] = $title;
+        }
+        if (empty($record['seo_description']) && empty($record['description'])) {
+            $examples = array_map(static fn(array $row): string => trim($row['brand'] . ' ' . $row['sku']), array_slice($products, 0, 3));
+            $record['seo_description'] = StorefrontSeo::clip(rtrim($record['h1'], '. ') . '. ' . ($examples
+                ? 'В каталоге ' . implode(', ', $examples) . '. Выберите детали для расчёта стоимости и срока доставки.'
+                : 'Пришлите артикул или модель техники и фото детали, чтобы проверить возможность поставки.'));
+        }
+
+        return $record;
     }
 
     private function homeItems(array $items, string $mode, array $slugs): array
@@ -463,6 +535,11 @@ final class StorefrontPages
         $candidates = array_filter($result['products'], static fn(array $item): bool => !in_array($item['id'], $seen, true));
 
         return array_slice(array_values($candidates), 0, 4);
+    }
+
+    private static function articleFields(array $record): array
+    {
+        return self::htmlFields(StorefrontCopy::article($record));
     }
 
     private static function htmlFields(array $record): array

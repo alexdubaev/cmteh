@@ -7,9 +7,9 @@ This file applies to the standalone storefront repository.
 All agents must use these names consistently:
 
 - **V1 — прежний сайт**: the previous design and functionality. Its local source checkout is `D:/codex/cmteh`. On hosting it has been replaced by V2; the exact prior V1 extension is retained for rollback.
-- **V2 — поисковая версия**: the search-first presentation in `D:/codex/CMTEH.RU/V2-search`. It is the version now served at https://test.cmteh.ru/ (noindex). Record local URLs, hosted releases, rollback and status in `D:/codex/CMTEH.RU/versions.json` (`versions.V2.hosting`); do not invent an address before verification.
-- **V5 — Ночная смена** is the local Studio prototype previously called Studio 01. It covers the `shift` homepage, catalog and internal pages. Its source is in `Studio/` of this repository, separate from V1 in `opencart/`. The local working copy that the site runs from is `D:/codex/CMTEH.RU/Studio`: copy changes from it into `Studio/` before committing. Consult `versions.V5` in the local version registry and `Studio/README.md`. The `axis` and `desk` concepts share Studio's runtime and remain separate from V5.
-- https://test.cmteh.ru/ is **V2**, not V1. Deploy to test.cmteh.ru only on the owner's instruction. The production domain, DNS and engine migration are out of scope.
+- **V2 — поисковая версия** is the search-first presentation in `D:/codex/CMTEH.RU/V2-search`. V5 replaced it on the test host on 22 December 2026. Its release history remains in `versions.V2.hosting`.
+- **V5 — Ночная смена** (formerly Studio 01) covers the `shift` homepage, catalog and internal pages. The OpenCart extension lives in `Studio/opencart/extension/cmteh`. Read `Studio/README.md`. The running local copy at `D:/codex/CMTEH.RU/Studio` uses port 3196. Check which copy you are testing and sync only the intended changes before committing. Preserve the separate `axis` and `desk` concepts.
+- https://test.cmteh.ru/ serves **V5** with indexing disabled. Deploy only on the owner's instruction. Record verified URLs, deployment and rollback information in `D:/codex/CMTEH.RU/versions.json` under `versions.V5.hosting`. The production domain, DNS and engine migration are out of scope.
 - A request naming a version applies only to that version. Do not transfer changes between versions without an explicit instruction. If a new request's target cannot be determined from its text and active context, clarify it before changing a version.
 - V2 work must preserve V1's source checkout, local runtime and retained rollback copy. Shared source changes must retain V1's existing default behavior unless the owner explicitly authorizes changing it.
 - Local V2 uses a separate runtime, port, test database and private storage. Do not copy production secrets or customer data.
@@ -18,6 +18,42 @@ All agents must use these names consistently:
 - The working application is OpenCart under `opencart/extension/cmteh`; the root Next.js application is a reference, not the deployed application.
 
 Keep these definitions in this repository so agents in fresh clones and worktrees receive the same version boundaries. Local paths identify the owner's current workspace; consult the version registry for actual runtime addresses.
+
+<!-- autopilot:start -->
+## V5 · Тексты и поисковая выдача
+
+В `Studio/opencart/extension/cmteh/system/` метод `StorefrontPages::view()` собирает модель страницы. `StorefrontCopy.php` подставляет тексты из `storefront-copy.json` при чтении известных старых значений. Изменённые редактором поля CMS сохраняют приоритет. Вложенные разделы сравниваются целиком. `StorefrontSeo.php` отвечает за метаданные и JSON-LD, `Storefront::llms()` — за `/llms.txt`.
+
+## Проверки в PowerShell
+
+Из `Studio` проверяем подстановки и сохранность правок редактора. Без расширения PHP `mbstring` этот тест падает.
+
+```powershell
+$ex = php -r "echo dirname(PHP_BINARY);"
+php -d "extension_dir=$ex/ext" -d extension=mbstring opencart/tests/storefront-copy.php
+```
+
+Из активной Studio при работающем сайте — `npm --prefix source test`. Для проверки контактов можно сверить исходный HTML и JSON-LD на [главной](http://127.0.0.1:3196/?studio=shift) с [llms.txt](http://127.0.0.1:3196/llms.txt) без JavaScript.
+
+Из корня репозитория запускается существующая проверка перед публикацией.
+
+```powershell
+$env:CMS_SOURCE_ROOT = 'D:/codex/temp/cmteh-opencart-cms-reference-gate'
+node scripts/verify-local.mjs
+```
+
+## Правка без автопилота
+
+Сводка работы находится в `Studio/.autopilot/PROGRESS.md`. Перед ручной правкой можно сопоставить её с историей изменений нужного файла.
+
+## История git
+
+В сообщениях коммитов `Autopilot-Run` обозначает запуск, `Requirements` перечисляет связанные требования. Из корня репозитория так можно найти изменения по R04.
+
+```powershell
+git log --format='%h %s%n%b' --all-match --grep='^Autopilot-Run: 2026-12-22-v5-seo-geo$' --grep='^Requirements: .*R04' -- Studio
+```
+<!-- autopilot:end -->
 
 ## Primary rule
 

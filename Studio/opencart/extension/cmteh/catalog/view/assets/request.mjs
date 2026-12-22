@@ -214,11 +214,11 @@ function setupCart(cart) {
         body.append(element("span", entry?.product?.title || item.title));
       }
       if (item.warehouseSelection) {
-        body.append(element("strong", "Склад: " + item.warehouseName + (item.warehouseCity ? ", " + item.warehouseCity : "")), element("span", "Срок поставки: " + (item.deliveryTerm || "Уточнит менеджер")));
+        body.append(element("strong", "Склад: " + item.warehouseName + (item.warehouseCity ? ", " + item.warehouseCity : "")), element("span", "Срок поставки: " + (item.deliveryTerm || "по запросу")));
         if (item.selectionInvalid || (entry && !entry.failed && !entry.offer)) {
           body.append(element("span", "Предложение недоступно. Выберите склад заново в каталоге или удалите строку.", "cart-selection-warning"));
         } else if (entry?.offer && entry.offer.offer_version !== item.offerVersion) {
-          body.append(element("span", "Условия склада изменились: " + (entry.offer.price === null ? "цена по запросу" : entry.offer.price.replace(".", ",") + " ₽") + " · " + (entry.offer.delivery_term || "Срок уточнит менеджер"), "cart-selection-warning"));
+          body.append(element("span", "Условия склада изменились: " + (entry.offer.price === null ? "цена по запросу" : entry.offer.price.replace(".", ",") + " ₽") + " · " + (entry.offer.delivery_term || "Срок по запросу"), "cart-selection-warning"));
           const accept = quantityButton("Принять новые условия " + label, "Принять новые условия", () => review(item, entry.offer));
           accept.className = "cart-review button secondary";
           accept.disabled = entry.offer.availability_status !== "in_stock";
@@ -252,8 +252,8 @@ function setupCart(cart) {
     if (!totals.hidden) {
       totals.append(element("strong", items.some((item) => item.warehouseSelection) ? "Предварительный расчёт по выбранным условиям" : unpriced ? "Расчёт по позициям с ценой" : "Расчёт по ценам каталога"));
       for (const unit of totalsByCurrency.values()) totals.append(element("b", money(unit)));
-      if (!totalsByCurrency.size) totals.append(element("span", "Сумма будет рассчитана после уточнения цен"));
-      if (unpriced) totals.append(element("span", "Позиции без цены не включены — стоимость уточнит менеджер.", "cart-total-note"));
+      if (!totalsByCurrency.size) totals.append(element("span", "Отправьте заявку, чтобы получить расчёт"));
+      if (unpriced) totals.append(element("span", "В сумму вошли только позиции с ценой. Остальные рассчитаем по заявке.", "cart-total-note"));
       if (failed) { const retry = quantityButton("Повторить загрузку цен", "Повторить загрузку цен", () => update(true)); retry.className = "cart-retry"; totals.append(retry); }
     }
   }

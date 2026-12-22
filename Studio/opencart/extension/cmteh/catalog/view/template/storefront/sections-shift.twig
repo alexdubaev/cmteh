@@ -1,5 +1,4 @@
 {% autoescape 'html' %}
-{# V5: editorial fields and sections of any page. An item that only says «Уточняется.» moves to the question under the list. #}
 {% import templates ~ 'ui.twig' as ui %}
 {% import templates ~ 'shift-parts.twig' as part %}
 {% if content.body_html|default('') or withCover|default(true) and content.cover_page|default('') %}<section class="info-part"><div class="shell">
@@ -13,7 +12,6 @@
   {% set items = section.items|default([]) is iterable ? section.items|default([]) : [] %}
   {% set toBrands = items|filter(item => item is iterable and item.url|default('') starts with '/brand/') %}
   {% set rows = [] %}
-  {% set waiting = [] %}
   {% for item in items %}
     {% set row = item is iterable ? {
       title: item.title|default(item.name|default(item.label|default(item.question|default('')))),
@@ -21,14 +19,15 @@
       href: ui.href(item.url|default(item.href|default(item.link|default(''))))|trim,
       button: item.button_text|default(''), links: item.links_from|default('') == 'categories'
     } : {title: item, text: '', href: '', button: '', links: false} %}
-    {% if row.text|trim in ['Уточняется', 'Уточняется.', 'уточняется'] and not row.href %}{% set waiting = waiting|merge([row.title]) %}
-    {% elseif not (item is iterable and item.url|default('') starts with '/brand/') and (row.title or row.text) %}{% set rows = rows|merge([row|merge({text: row.text starts with 'Уточняется. ' ? row.text|slice(12) : row.text})]) %}{% endif %}
+    {% if not (item is iterable and item.url|default('') starts with '/brand/') and (row.title or row.text) and (row.href or row.text|trim|lower not in ['уточняется','уточняется.']) %}
+      {% set rows = rows|merge([row]) %}
+    {% endif %}
   {% endfor %}
   {% set isCall = type in ['cta', 'parts_request', 'lead_form'] %}
   {% if isCall %}
   <section class="info-part"><div class="shell"><div class="info-rest"><div>{% if section.title|default('') %}<b>{{ section.title }}</b>{% endif %}{% if section.subtitle|default('') %}<p>{{ section.subtitle }}</p>{% endif %}{% if section.text_html|default('') %}<div class="info-note">{{ section.text_html|raw }}</div>{% endif %}</div>
     {% if href and section.button_text|default('') %}<a class="item-btn" href="{{ href }}">{{ section.button_text }}</a>{% endif %}</div></div></section>
-  {% else %}
+  {% elseif rows or photo or toBrands or section.text_html|default('') or href or section.subtitle|default('') %}
   <section class="info-part{{ toBrands ? ' grey' }}"><div class="shell">
     {% if section.title|default('') %}<h2>{{ section.title }}</h2>{% endif %}
     {% if section.subtitle|default('') %}<p class="info-lead">{{ section.subtitle }}</p>{% endif %}
@@ -45,10 +44,6 @@
       <dl class="info-rows text">{% for row in rows %}<div><dt>{{ row.title }}</dt><dd>{{ row.text }}{% if row.links and categories %} {% for category in categories|slice(0, 8) %}<a class="info-link" href="/category/{{ category.slug|url_encode }}">{{ category.title }}</a>{{ loop.last ? '' : ', ' }}{% endfor %}{% endif %}{% if row.href %} <a class="info-link" href="{{ row.href }}">{{ row.button ?: 'Подробнее' }}</a>{% endif %}</dd></div>{% endfor %}</dl>
     {% endif %}
     {% if href and section.button_text|default('') %}<a class="item-btn info-gap" href="{{ href }}">{{ section.button_text }}</a>{% endif %}
-    {% if waiting %}
-      {% set list = '' %}{% for name in waiting %}{% set second = name|slice(1, 1) %}{% set list = list ~ (loop.first ? '' : ', ') ~ (loop.first or second == second|upper ? name : name|slice(0, 1)|lower ~ name|slice(1)) %}{% endfor %}
-      <div class="info-rest{{ rows ? '' : ' alone' }}"><div><b>Уточните у менеджера</b><p>{{ list }}.</p></div><a class="item-btn" href="/contacts" data-open-quick>Задать вопрос</a></div>
-    {% endif %}
   </div></section>
   {% endif %}
 {% endfor %}

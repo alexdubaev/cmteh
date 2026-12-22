@@ -18,6 +18,7 @@
  {% set children=categories|filter(x=>x.parent_slug|default('')==current.slug) %}
  {% if children %}<nav class="v-other" aria-label="Подкатегории">{% for child in children %}<a href="/category/{{ child.slug|url_encode }}">{{ child.title }} →</a>{% endfor %}</nav>{% endif %}
  {% endif %}
+ {% if not isBrand or model.products|default([]) %}
  <div class="v-facet">
  <strong>{{ isBrand ? 'По узлам' : 'Бренд запчасти' }}</strong>
  <a href="{{ model.collection_path }}" aria-current="page">{{ isBrand ? 'Все узлы' : 'Все бренды' }} <small>{{ model.total }}</small></a>
@@ -26,9 +27,10 @@
  {% endfor %}
  </div>
  <div class="v-toolbar"><a href="{{ ui.catalogHref({},isBrand ? {brand:current.slug} : {category:current.slug}) }}">Все фильтры и сортировка →</a></div>
+ {% endif %}
  {% if model.products|default([]) %}
  <div class="product-grid">{% for product in model.products %}{{ ui.card(product) }}{% endfor %}</div>
- {% else %}<div class="panel empty-state"><p>По этому разделу пока нет опубликованных товаров.</p><a class="button primary" href="/parts-list">Запросить запчасть</a></div>{% endif %}
+ {% else %}<div class="panel empty-state"><p>Пришлите артикул или фото детали для подбора.</p><a class="button primary" href="/parts-list">Запросить запчасть</a></div>{% endif %}
  {{ ui.collectionPagination(model.collection_path,model.page,model.total,model.limit) }}
  {% if isBrand and site.brand_business_text|default('') %}<p class="v-b2b">{{ site.brand_business_text }}</p>{% endif %}
 </div>
