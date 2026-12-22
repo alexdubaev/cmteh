@@ -130,8 +130,9 @@ final class StorefrontSeo
         $lead = '';
         if ($text === '' || !$hasBrand || !$hasSku) {
             // Imported copy can start with the entire title as a sentence. Count it once.
-            if ($title !== '' && ($text === $title . '.' || str_starts_with($text, $title . '. '))) {
-                $text = ltrim(substr($text, strlen($title) + 1));
+            $sentence = rtrim($title, '. ') . '.';
+            if ($title !== '' && ($text === $sentence || str_starts_with($text, $sentence . ' '))) {
+                $text = ltrim(substr($text, strlen($sentence)));
                 if ($brand === 'Caterpillar') {
                     $title = str_replace(' CAT ', ' Caterpillar ', $title);
                 }

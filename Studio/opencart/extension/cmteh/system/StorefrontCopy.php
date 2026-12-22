@@ -179,7 +179,7 @@ final class StorefrontCopy
         } elseif (preg_match('/Логистические параметры [^:]+: (вес [^<]+\.)/u', $body, $dimensions)) {
             $facts = ' Для расчёта доставки — ' . $dimensions[1];
         }
-        $product['full_description'] = '<p>' . htmlspecialchars($title . '.' . $facts . ' ' . $hint, ENT_QUOTES, 'UTF-8') . '</p>';
+        $product['full_description'] = '<p>' . htmlspecialchars(rtrim($title, '. ') . '.' . $facts . ' ' . $hint, ENT_QUOTES, 'UTF-8') . '</p>';
 
         return $product;
     }

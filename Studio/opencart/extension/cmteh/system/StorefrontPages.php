@@ -377,7 +377,7 @@ final class StorefrontPages
         }
         if (empty($record['seo_description']) && empty($record['description'])) {
             $examples = array_map(static fn(array $row): string => trim($row['brand'] . ' ' . $row['sku']), array_slice($products, 0, 3));
-            $record['seo_description'] = StorefrontSeo::clip($record['h1'] . '. ' . ($examples
+            $record['seo_description'] = StorefrontSeo::clip(rtrim($record['h1'], '. ') . '. ' . ($examples
                 ? 'В каталоге ' . implode(', ', $examples) . '. Выберите детали для расчёта стоимости и срока доставки.'
                 : 'Пришлите артикул или модель техники и фото детали, чтобы проверить возможность поставки.'));
         }

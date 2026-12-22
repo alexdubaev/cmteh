@@ -44,11 +44,18 @@
   </div>{% if company_rows %}<div><h2>Данные компании</h2>{{ part.requisites(company_rows) }}<p class="info-after"><a class="info-link" href="/contacts">Все реквизиты и адрес</a></p></div>{% endif %}</div></section>
 {% endif %}
 {% include templates ~ 'sections-shift.twig' with {content: content, sections: sections} %}
-{% if slug == 'contacts' and (address or requisites) %}
+{% set officeMap = site.yandex_map_src|default('') %}
+{% if slug == 'contacts' and (address or requisites or officeMap) %}
   {% set full = requisites|merge(site.legal_address|default('') ? [['Юр. адрес', site.legal_address]] : []) %}
   <section class="info-part"><div class="shell info-duo info-spot">
-  {% if address %}<div class="info-where"><h2>{{ addressTitle }}</h2><p class="info-place">{{ address|replace({'-': '‑'}) }}</p><div class="info-acts"><a class="item-btn" href="https://yandex.ru/maps/?text={{ address|split(', литера')|first|url_encode }}" target="_blank" rel="noopener noreferrer">Открыть на карте</a><button class="item-btn" type="button" data-take="{{ address }}">{{ part.icon('copy') }}Скопировать адрес</button></div>
-    {% if site.yandex_map_src|default('') %}<div class="info-map"><iframe title="{{ addressTitle }} на Яндекс Картах" src="{{ site.yandex_map_src }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups" allowfullscreen></iframe></div>{% endif %}</div>{% endif %}
+  {% if address or officeMap %}<div class="info-where">
+    {% if address %}<h2>{{ addressTitle }}</h2><p class="info-place">{{ address|replace({'-': '‑'}) }}</p><div class="info-acts"><a class="item-btn" href="https://yandex.ru/maps/?text={{ address|split(', литера')|first|url_encode }}" target="_blank" rel="noopener noreferrer">Открыть на карте</a><button class="item-btn" type="button" data-take="{{ address }}">{{ part.icon('copy') }}Скопировать адрес</button></div>
+    {% endif %}
+    {% if officeMap %}
+      {% if not office %}<h2>Офис на карте</h2>{% if not address and site.city|default('') %}<p class="info-place">{{ site.city }}</p>{% endif %}{% endif %}
+      <div class="info-map"><iframe title="Офис на Яндекс Картах" src="{{ officeMap }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups" allowfullscreen></iframe></div>
+    {% endif %}
+  </div>{% endif %}
   {% if requisites %}<div><h2>Реквизиты</h2>{{ part.requisites(full) }}<p class="info-after">{{ part.takeAll(full, 'Скопировать все реквизиты') }}</p></div>{% endif %}
   </div></section>
 {% endif %}
