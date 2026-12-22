@@ -25,6 +25,19 @@ checkCopy(str_contains($intro, '700 ₽') && str_contains($intro, 'меньше 
     'The order at exactly 30,000 roubles must qualify for free local delivery.');
 checkCopy(StorefrontCopy::page('delivery', $delivery) === $delivery, 'Applying the delivery copy twice changed the result.');
 
+foreach (['delivery', 'payment', 'contacts', 'about', 'articles', 'brands', 'request'] as $slug) {
+    $record = ['id' => 'storefront-' . $slug, 'slug' => $slug] + $stock['pages'][$slug];
+    $record['title'] = 'Название из CMS';
+    $record['h1'] = 'Заголовок из CMS';
+    $record['intro'] = 'Вступление редактора';
+    $record['content'] = '<p><strong>Текст редактора</strong></p>';
+    $record['sections'] = [['section_type' => 'custom', 'title' => 'Добавленный раздел', 'text' => '<p>Новые условия</p>', 'items' => []]];
+    $record['seo_title'] = 'Заголовок для поиска';
+    $record['seo_description'] = 'Описание для поиска';
+    checkCopy(StorefrontCopy::page($slug, $record) === $record, "An editor's changes to storefront-$slug were lost.");
+}
+checkCopy(str_contains($delivery['sections'][0]['title'], 'Порядок поставки'), 'The original delivery section must remain identifiable before an editor replaces it.');
+
 $custom = $stock['pages']['delivery'];
 $custom['sections'][0]['items'][0]['text'] = 'Позвоните получателю за час до доставки.';
 $custom['intro'] = '';
@@ -33,7 +46,7 @@ $changed = StorefrontCopy::page('delivery', $custom);
 checkCopy($changed['sections'] === $custom['sections'] && $changed['intro'] === '' && $changed['seo_title'] === $custom['seo_title'],
     'An edited section, an explicitly empty field or a custom title was replaced.');
 
-$site = ['company_name' => 'СМ ТЕХНО', 'phone' => '+7 911 921-22-14', 'working_hours' => 'Пн–Пт · 9:00–18:00'];
+$site = ['id' => 'mock-site', 'company_name' => 'СМ ТЕХНО', 'phone' => '+7 911 921-22-14', 'working_hours' => 'Пн–Пт · 9:00–18:00'];
 $published = StorefrontCopy::site($site);
 checkCopy($published['phone'] === '+7 (911) 921-22-14' && $published['working_hours'] === '8:00–17:30'
     && count($published['phones']) === 2 && StorefrontCopy::site($published) === $published,
