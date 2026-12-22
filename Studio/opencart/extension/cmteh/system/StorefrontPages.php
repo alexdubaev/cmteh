@@ -330,7 +330,7 @@ final class StorefrontPages
             $graphs[] = $this->seo->collection($record, $model['products'], $page, $meta['canonical']);
         }
         if (in_array($page, ['page', 'brands', 'articles', 'catalog', 'request', 'parts-list'], true)) {
-            $label = ($record['title'] ?? '') ?: $meta['title'];
+            $label = $page === 'parts-list' ? 'Список запчастей' : (($record['title'] ?? '') ?: $meta['title']);
             $graphs[] = $this->seo->breadcrumbs([$homeCrumb, [$label, $meta['canonical']]]);
             if ($meta['description'] === '') {
                 $meta['description'] = StorefrontSeo::clip($label . '. ' . StorefrontSeo::blockText($record['content'] ?? ''));

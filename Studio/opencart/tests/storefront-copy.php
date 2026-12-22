@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use Cmteh\StorefrontCopy;
+use Cmteh\StorefrontSeo;
 
 // No database or credentials required. Run with php opencart/tests/storefront-copy.php from Studio.
 $system = dirname(__DIR__) . '/extension/cmteh/system';
 require_once $system . '/StorefrontCopy.php';
+require_once $system . '/StorefrontSeo.php';
 
 function checkCopy(bool $condition, string $reason): void
 {
@@ -62,9 +64,22 @@ foreach ($brands as $slug => $name) {
 $part = ['slug' => 'milequip-223-9159', 'title' => 'Промежуточное кольцо', 'sku' => '223-9159',
     'full_description' => '<p>Промежуточное кольцо для ремонта двигателя.</p>', 'seo_description' => 'Промежуточное кольцо'];
 checkCopy(StorefrontCopy::product($part) === $part, 'A manually edited part description was altered.');
-$part['full_description'] = '<p>Промежуточное кольцо. Поставляем со склада и под заказ, подбираем по номеру детали и по модели машины.</p>';
+$claim = 'Поставляем со склада и под заказ, подбираем по номеру детали и по модели машины.';
+$part = ['slug' => 'cat-108-1153', 'brand' => 'Caterpillar', 'title' => 'Фильтр коробки передач', 'sku' => '108-1153',
+    'full_description' => '<p>Фильтр коробки передач — запчасть для техники Caterpillar, артикул <b>108-1153</b>, раздел «108-1153: Гидравлический фильтр». '
+        . $claim . '</p><p>Проверьте применимость по вашей машине: назовите модель и серийный номер — подтвердим, что деталь подходит, и рассчитаем срок поставки.</p>'];
+$revision = $part;
+$revision['full_description'] .= '<p>Правка редактора для новой поставки.</p>';
+checkCopy(StorefrontCopy::product($revision) === $revision, 'A stock sentence triggered replacement in manually revised content.');
 $clean = StorefrontCopy::product($part);
-checkCopy($clean['full_description'] === '<p>Промежуточное кольцо.</p>' && StorefrontCopy::product($clean) === $clean,
+checkCopy(!str_contains($clean['full_description'], $claim) && str_contains($clean['full_description'], $part['title'])
+    && StorefrontCopy::product($clean) === $clean,
     'Removing the stock claim changed the part name or was not idempotent.');
+
+$bearing = ['title' => 'Игольчатый подшипник CAT 177-6738', 'brand' => 'Caterpillar', 'sku' => '177-6738'];
+$snippet = StorefrontSeo::productDescription($bearing,
+    '<p>Игольчатый подшипник CAT 177-6738. Для проверки размера укажите маркировку, внутренний и наружный диаметры и ширину. Если узел уже ремонтировали, сообщите об этом при заказе.</p>');
+checkCopy(substr_count($snippet, '177-6738') === 1 && str_contains($snippet, 'Caterpillar') && str_contains($snippet, 'укажите маркировку'),
+    'A repeated title displaced the selection advice in the search description.');
 
 echo "PASS: delivery threshold, CMS edits, contacts, 12 brands, product copy and repeatability.\n";

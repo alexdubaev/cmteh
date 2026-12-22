@@ -129,6 +129,13 @@ final class StorefrontSeo
         $hasSku = $sku === '' || mb_stripos($window, $sku) !== false;
         $lead = '';
         if ($text === '' || !$hasBrand || !$hasSku) {
+            // Imported copy can start with the entire title as a sentence. Count it once.
+            if ($title !== '' && ($text === $title . '.' || str_starts_with($text, $title . '. '))) {
+                $text = ltrim(substr($text, strlen($title) + 1));
+                if ($brand === 'Caterpillar') {
+                    $title = str_replace(' CAT ', ' Caterpillar ', $title);
+                }
+            }
             $parts = [$title];
             foreach ([$brand, $sku] as $identity) {
                 if ($identity !== '' && mb_stripos($title, $identity) === false) {
