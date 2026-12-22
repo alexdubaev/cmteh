@@ -21,9 +21,11 @@
   {% endif %}
 {% endfor %}
 {% if 'order' in enabled %}{% include templates ~ 'consult.twig' %}{% endif %}
+{% if studioPreview %}
 <nav class="st-links shell" aria-label="Демонстрационные версии">
   {% for slug, title in {shift:shiftName,axis:'02  Поиск и список',desk:'03  Снабжение'} %}
   <a href="/?studio={{ slug }}"{% if slug == studio %} aria-current="page"{% endif %}>{{ title }}</a>
   {% endfor %}
 </nav>
+{% endif %}
 {% endautoescape %}

@@ -5,7 +5,9 @@
 <section class="section shell home-products" id="selection">
  <div class="section-heading">
   {% if home.products_title|default('') %}<h2>{{ home.products_title }}</h2>{% endif %}
-  {% if home.products_link_text|default('') %}<a href="/catalog">{{ home.products_link_text }}{% if studio != 'axis' %} →{% endif %}</a>{% endif %}
+  {% if home.products_link_text|default('') %}
+    <a href="/catalog">{% if studio == 'shift' %}<span class="full-label">{{ home.products_link_text }}</span><span class="short-label">В каталог</span>{% else %}{{ home.products_link_text }}{% endif %}{% if studio != 'axis' %} →{% endif %}</a>
+  {% endif %}
  </div>
  {% if makers %}<div class="maker-tabs" aria-label="Запчасти по брендам">
   <a aria-current="true" href="/catalog" data-maker-tab="all">Все бренды <span>{{ model.total }}</span></a>

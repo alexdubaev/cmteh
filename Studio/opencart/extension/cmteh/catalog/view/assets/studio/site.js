@@ -10,6 +10,43 @@ try {
 } catch {}
 if(variant) for(const a of document.querySelectorAll('a[href="/"]')) a.href='/?studio='+variant;
 
+// Keep the full desktop sections and expose the same links on demand on phones.
+if (variant === 'shift') {
+  const sections = [...home.querySelectorAll('main > #brands, main > #units')];
+  if (sections.length) {
+    const bar = document.createElement('div');
+    bar.className = 'shell home-browse';
+    const close = () => {
+      for (const button of bar.children) button.setAttribute('aria-expanded', 'false');
+      for (const section of sections) section.classList.remove('is-expanded');
+    };
+    for (const section of sections) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = section.id === 'brands' ? 'Бренды' : 'Категории';
+      button.setAttribute('aria-controls', section.id);
+      button.setAttribute('aria-expanded', 'false');
+      button.addEventListener('click', () => {
+        const open = !section.classList.contains('is-expanded');
+        close();
+        if (open) {
+          section.classList.add('is-expanded');
+          button.setAttribute('aria-expanded', 'true');
+        }
+      });
+      bar.append(button);
+    }
+    sections[0].before(bar);
+    document.addEventListener('keydown', event => {
+      const button = bar.querySelector('[aria-expanded="true"]');
+      if (event.key !== 'Escape' || !button || !bar.offsetWidth) return;
+      if (!bar.contains(event.target) && !sections.some(section => section.contains(event.target))) return;
+      close();
+      button.focus();
+    });
+  }
+}
+
 const yard = document.querySelector('[data-yard]');
 if (yard) runYard(yard);
 
