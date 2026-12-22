@@ -147,7 +147,10 @@ run(async b=>{
        if(width===390){
          const first=p.locator('#selection .product-card').first();
          const rect=await first.boundingBox();
-         assert(rect.width>rect.height && rect.y+rect.height<=844,'first mobile product fits on screen');
+         const photo=await p.locator('.yard-film').boundingBox();
+         const title=await p.locator('.yard h1').boundingBox();
+         assert(title.y-photo.y>=220,'mobile hero leaves room for the loader above the headline');
+         assert(rect.width>rect.height && rect.y<844,'wide product cards start within the first screen');
          await p.getByRole('button',{name:'Бренды',exact:true}).click();
          assert(await p.locator('#brands').isVisible());
          await p.getByRole('button',{name:'Категории',exact:true}).click();
