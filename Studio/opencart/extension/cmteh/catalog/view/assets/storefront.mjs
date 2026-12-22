@@ -327,6 +327,11 @@ function setupSearch() {
   input.addEventListener("focus", () => { engaged = true; refresh(); });
   input.addEventListener("input", () => { engaged = true; refresh(); });
   input.addEventListener("blur", () => { engaged = false; refresh(); });
+  // On a slow connection the user can already be typing when the module loads.
+  if (document.body.classList.contains("shift") && document.activeElement === input && input.value.trim()) {
+    engaged = true;
+    refresh();
+  }
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !panel.hidden) {
       event.preventDefault();

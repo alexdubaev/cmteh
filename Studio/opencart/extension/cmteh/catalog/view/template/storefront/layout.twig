@@ -48,7 +48,7 @@
   <link rel="stylesheet" href="{{ assets }}responsive-ux.css?v=20261211-1">
   <link rel="stylesheet" href="{{ assets }}storefront.css?v=20261111-1">
   <link rel="stylesheet" href="{{ assets }}v1-launch.css?v=20261211-3">
-  <script type="module" src="{{ assets }}storefront.mjs?v=20261222-1"></script>
+  <script type="module" src="{{ assets }}storefront.mjs?v=20261222-2"></script>
   <script type="module" src="{{ assets }}request.mjs?v=20261211-2"></script>
   <script type="module" src="{{ assets }}parts-list.mjs?v=20261211-3"></script>
   <script defer src="{{ assets }}cookie-notice.js?v=20261211-1"></script>
@@ -70,25 +70,25 @@
     {% if studio == 'shift' %}
       <link rel="stylesheet" href="{{ assets }}studio/night.css?v=4">
       <link rel="stylesheet" href="{{ assets }}studio/shift-ui.css?v=3">
-      <link rel="stylesheet" href="{{ assets }}studio/shift-menu.css?v=2">
+      <link rel="stylesheet" href="{{ assets }}studio/shift-menu.css?v=3">
       <link rel="modulepreload" href="{{ assets }}studio/fog.mjs?v=1">
     {% endif %}
     <script type="module" src="{{ assets }}industrial.js?v=11"></script>
   {% else %}
-    {% for sheet in ['industrial.css?v=11', 'studio/site.css?v=2', 'studio/night.css?v=4', 'studio/shift-ui.css?v=3', 'studio/shift-menu.css?v=2', 'studio/shift-inner.css?v=4']|merge(night ? ['studio/shift-product.css?v=3'] : [])|merge(night and page != 'product' ? ['studio/shift-info.css?v=1'] : [])|merge(page == 'parts-list' ? ['studio/shift-list.css?v=1'] : []) %}
+    {% for sheet in ['industrial.css?v=11', 'studio/site.css?v=2', 'studio/night.css?v=4', 'studio/shift-ui.css?v=3', 'studio/shift-menu.css?v=3', 'studio/shift-inner.css?v=4']|merge(night ? ['studio/shift-product.css?v=3'] : [])|merge(night and page != 'product' ? ['studio/shift-info.css?v=1'] : [])|merge(page == 'parts-list' ? ['studio/shift-list.css?v=2'] : []) %}
       <link rel="stylesheet" href="{{ assets }}{{ sheet }}" media="not all" fetchpriority="high" data-shift-style>
     {% endfor %}
     <script src="{{ assets }}studio/shift-styles.js?v=2"></script>
   {% endif %}
   <script type="module" src="{{ assets }}studio/site.js?v=14"></script>
-  <script type="module" src="{{ assets }}studio/shift-menu.mjs?v=3"></script>
+  <script type="module" src="{{ assets }}studio/shift-menu.mjs?v=4"></script>
   {% if page == 'product' %}<script type="module" src="{{ assets }}studio/shift-product.mjs?v=3"></script>{% elseif page == 'parts-list' %}<script type="module" src="{{ assets }}studio/shift-list.mjs?v=2"></script>{% elseif night %}<script type="module" src="{{ assets }}studio/shift-info.mjs?v=1"></script>{% endif %}
 </head>
 <body class="evolution{% if page == 'home' %} studio {{ studio }}{% endif %}" data-screen="{{ page }}"{{ night ? ' data-night' }}>
   <a class="skip-link" href="#main-content" tabindex="0">К основному содержимому</a>
   {% include templates ~ 'header.twig' %}
   {% if page != 'home' %}<script src="{{ assets }}studio/shift-inner.js?v=5" data-shift-name="{{ shiftName }}"></script>{% endif %}
-  {% if page in ['catalog','category'] %}<script type="module" src="{{ assets }}studio/shift-catalog.mjs?v=4"></script>{% endif %}
+  {% if page in ['catalog','category'] %}<script type="module" src="{{ assets }}studio/shift-catalog.mjs?v=5"></script>{% endif %}
   <main id="main-content" tabindex="-1">
     {% if night %}
       {% include templates ~ night ~ '.twig' %}

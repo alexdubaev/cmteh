@@ -2,7 +2,30 @@
 // The links come from header.twig. Without this file they stay a plain list in the same sheet.
 // Only transform and opacity move, so the browser animates without recalculating the page.
 const menu = document.querySelector('.studio.shift .catalog-menu');
-if (menu) setup(menu);
+if (menu) {
+  const nav = document.querySelector('.main-nav-inner');
+  const phone = matchMedia('(max-width:820px), (max-width:1024px) and (pointer:coarse)');
+  // The hosted header can omit the upload link that appears in the desktop catalogue.
+  if (!nav.querySelector('a[href^="/parts-list"]')) {
+    const upload = make('a', '', 'Проценить список или файл');
+    upload.href = '/parts-list';
+    const catalog = nav.querySelector('a[href="/catalog"]');
+    if (catalog) catalog.after(upload);
+    else nav.prepend(upload);
+  }
+  let ready = false;
+  function sync() {
+    if (phone.matches) {
+      menu.open = false;
+    } else {
+      if (!ready) { setup(menu); ready = true; }
+      const toggle = document.querySelector('.menu-toggle');
+      if (toggle.getAttribute('aria-expanded') === 'true') toggle.click();
+    }
+  }
+  sync();
+  phone.addEventListener('change', sync);
+}
 
 function make(tag, name, ...children) {
   const node = document.createElement(tag);
@@ -17,7 +40,6 @@ function setup(menu) {
   const panel = menu.querySelector('.catalog-menu-panel');
   const [units, brands] = panel.querySelectorAll('section');
   const wide = matchMedia('(min-width:1000px)');
-  const phone = matchMedia('(max-width:820px)');
 
   // The whole catalogue closes the list.
   const all = units.querySelector('a[href="/catalog"]');
@@ -25,6 +47,7 @@ function setup(menu) {
   units.append(all);
   const links = [...units.querySelectorAll('a')];
   const columns = links.length > 16 ? 3 : 2;
+  panel.classList.toggle('is-long', links.length > 16);
   units.style.setProperty('--columns', columns);
   units.style.setProperty('--rows', Math.ceil(links.length / columns));
   links.forEach((link, i) => link.style.setProperty('--i', i % Math.ceil(links.length / columns)));
@@ -148,6 +171,7 @@ function setup(menu) {
       mark.style.transition = '';
     }
     if (!wide.matches) return;
+    if (panel.classList.contains('is-long')) return;
     const rest = () => links.forEach((link) => photo(link).catch(() => {}));
     setTimeout(() => (window.requestIdleCallback ?? setTimeout)(rest), 700);
   });
