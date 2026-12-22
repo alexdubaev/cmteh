@@ -73,9 +73,19 @@ final class Storefront
             }
         }
         header_register_callback(function (): void {
+            // Preserve only OpenCart's marketing attribution cookie. Session and other
+            // core cookies stay suppressed; a response with attribution is not shared.
+            $trackingCookies = array_values(array_filter(headers_list(), static fn(string $header): bool =>
+                preg_match('/^Set-Cookie:\s*tracking=/i', $header) === 1));
             foreach (['Set-Cookie', 'X-Powered-By', 'Expires', 'Pragma', 'Access-Control-Allow-Origin', 'Access-Control-Allow-Credentials',
                 'Access-Control-Max-Age', 'Access-Control-Allow-Headers', 'Access-Control-Allow-Methods'] as $name) {
                 header_remove($name);
+            }
+            foreach ($trackingCookies as $cookie) {
+                header($cookie, false);
+            }
+            if ($trackingCookies) {
+                header('Cache-Control: private, no-store');
             }
             if ($this->corsOrigin !== null) {
                 header('Access-Control-Allow-Origin: ' . $this->corsOrigin);

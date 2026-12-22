@@ -69,8 +69,14 @@ def business(runtime):
         require('success' not in denied,"Role without campaign ACL modified registry")
         # New cookie jar, cookie wins over query after first visit. No public form submission or mail.
         client=LocalOpenCart(runtime.directory,runtime.port)
-        for path,expected in (("/?tracking="+code,200),("/",200)):
-            status,_=client.request(path);require(status==expected,"Current candidate public tracking route changed")
+        with client.http.open(client.origin + '/?tracking=' + code, timeout=15) as response:
+            cookies = response.headers.get_all('Set-Cookie', [])
+            require(response.status == 200 and any(cookie.startswith('tracking=') for cookie in cookies)
+                    and not any(cookie.startswith('OCSESSID=') for cookie in cookies)
+                    and 'no-store' in response.headers.get('Cache-Control', ''),
+                    'Attribution cookie must not restore a session or make its response cacheable')
+        status,_=client.request('/')
+        require(status==200,"Current candidate public tracking route changed")
         status,listed=runtime.request(runtime.action('marketing/marketing',filter_code=code))
         body=re.findall(r'<tbody>\s*(.*?)\s*</tbody>',listed,re.S)
         rows=[row for row in re.findall(r'<tr\b.*?</tr>',body[0],re.S) if code in row] if body else []

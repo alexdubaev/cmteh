@@ -90,19 +90,22 @@ final class Catalog
         }
 
         $offset = ($page - 1) * $limit;
-        return Database::readSnapshot($this->pdo, function () use ($result, $where, $params, $hits, $hitParams, $rankParams, $limit, $offset, $order, $sortByImage, $includeTotal): array {
+        $serverVersion = (string) $this->pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
+        $useWindow = $includeTotal && stripos($serverVersion, 'mariadb') === false
+            && version_compare($serverVersion, '8.0.0', '>=');
+        return Database::readSnapshot($this->pdo, function () use ($result, $where, $params, $hits, $hitParams, $rankParams, $limit, $offset, $order, $sortByImage, $includeTotal, $useWindow): array {
             $publicFrom = $this->publicProductFrom($hits);
             $filterParams = array_merge($hitParams, $params);
             // One pass ranks the page and counts the listing (COUNT OVER) instead of a second full join for the total.
             // Only ids and ranking columns are sorted; descriptions and media are loaded after pagination.
             $rankFrom = $publicFrom . ($sortByImage ? $this->productImageJoin() : '');
             $ranked = $this->run('SELECT ' . ($hits !== null ? 'STRAIGHT_JOIN ' : '') . 'p.product_id'
-                . ($includeTotal ? ', COUNT(*) OVER () AS listing_total' : '')
+                . ($useWindow ? ', COUNT(*) OVER () AS listing_total' : '')
                 . " $rankFrom WHERE $where ORDER BY $order, p.product_id LIMIT $limit OFFSET $offset",
                 array_merge($filterParams, $rankParams))->fetchAll(PDO::FETCH_ASSOC);
             if ($includeTotal) {
-                $result['total'] = $ranked ? (int) $ranked[0]['listing_total']
-                    : ($offset === 0 ? 0 : (int) $this->run("SELECT COUNT(*) $publicFrom WHERE $where", $filterParams)->fetchColumn());
+                $result['total'] = $ranked && $useWindow ? (int) $ranked[0]['listing_total']
+                    : (!$ranked && $offset === 0 ? 0 : (int) $this->run("SELECT COUNT(*) $publicFrom WHERE $where", $filterParams)->fetchColumn());
             }
             $ids = array_map('intval', array_column($ranked, 'product_id'));
             if (!$ids) return $result;

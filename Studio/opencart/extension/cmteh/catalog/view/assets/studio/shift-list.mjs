@@ -463,6 +463,7 @@ function start(root) {
     history.replaceState(history.state, '', url);
   }
   if (kept.length) state = { ...state, rows: kept, source: { label: draft.label || 'Ваш список', file: null, table: null, map: { width: 0 } } };
+  $('[data-list-loading]')?.remove();
   for (const control of root.querySelectorAll('[disabled]')) control.disabled = false;
   draw();
   if (box.value && kept.length) entry.hidden = false;
