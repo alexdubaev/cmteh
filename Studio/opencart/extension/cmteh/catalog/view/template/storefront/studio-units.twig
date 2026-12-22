@@ -2,7 +2,8 @@
 {% set pictures = ['engine','hydraulics','transmission','filters','fuel','cooling','attachments','electrical','bearings','seals','belts'] %}
 {% set compact = studio in ['axis','shift'] %}
 {# The first roots can be empty or a single imported part. Only rank the automatic V5 shortlist. #}
-{% if studio == 'shift' and home.categories_mode|default('auto_roots') == 'auto_roots' and model.menu_totals.category|default([]) %}
+{% if studio == 'shift' and home.categories_mode|default('auto_roots') == 'auto_roots'
+      and (home.categories_limit ?? 8) > 0 and model.menu_totals.category|default([]) %}
   {% set roots = model.categories|filter(cat => not cat.parent_slug|default('')) %}
   {% set populated = roots|map(cat => cat|merge({amount: model.menu_totals.category[cat.slug]|default([])|reduce((sum, n) => sum + n, 0)}))|filter(cat => cat.amount > 1) %}
   {% if populated %}
