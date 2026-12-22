@@ -1,14 +1,25 @@
 {% autoescape 'html' %}
 {% set pictures = ['engine','hydraulics','transmission','filters','fuel','cooling','attachments','electrical','bearings','seals','belts'] %}
 {% set compact = studio in ['axis','shift'] %}
+{# The first roots can be empty or a single imported part. Only rank the automatic V5 shortlist. #}
+{% if studio == 'shift' and home.categories_mode|default('auto_roots') == 'auto_roots' and model.menu_totals.category|default([]) %}
+  {% set roots = model.categories|filter(cat => not cat.parent_slug|default('')) %}
+  {% set populated = roots|map(cat => cat|merge({amount: model.menu_totals.category[cat.slug]|default([])|reduce((sum, n) => sum + n, 0)}))|filter(cat => cat.amount > 1) %}
+  {% if populated %}
+    {% set groups = populated|length > groups|length ? populated|sort((a,b) => b.amount <=> a.amount)|slice(0, groups|length) : populated %}
+  {% endif %}
+{% endif %}
+{% set plain = studio == 'shift' and groups|filter(cat => not cat.image_url|default('') and cat.slug not in pictures)|length > 0 %}
 {% if groups %}
-<section class="shell st-units" id="units">
+<section class="shell st-units{{ plain ? ' units-plain' }}" id="units">
  <div class="section-heading"><h2>{{ home.categories_title|default('Каталог по узлам') }}</h2>{% if not compact %}<a href="/catalog">{{ home.categories_link_text|default('Весь каталог') }} →</a>{% endif %}</div>
  <div class="st-grid">
  {% for cat in groups %}
   <a class="st-unit" href="/category/{{ cat.slug|url_encode }}">
    {% if not compact %}<small>{{ '%02d'|format(loop.index) }}</small>{% endif %}
-   {% if cat.image_url|default('') %}
+   {% if plain %}
+     {% if cat.amount is defined %}<span class="unit-count">Товаров {{ cat.amount|number_format(0, ',', ' ') }}</span>{% endif %}
+   {% elseif cat.image_url|default('') %}
      <img loading="lazy" class="pic" src="{{ cat.image_url }}" alt="">
    {% elseif studio == 'shift' and cat.slug in ['engine','hydraulics','transmission','filters','electrical','bearings'] %}
      <img loading="lazy" class="night-part night-{{ cat.slug }}" src="{{ assets }}studio/unit-{{ cat.slug }}.webp" alt="">
@@ -18,7 +29,7 @@
      <span aria-hidden="true" class="pic part-{{ cat.slug }}"></span>
    {% endif %}
    <strong>{{ cat.title }}</strong>
-   {% if cat.description|default('') %}<span class="unit-expl">{{ cat.description|striptags|trim('.') }}</span>{% endif %}
+   {% if not plain and cat.description|default('') %}<span class="unit-expl">{{ cat.description|striptags|trim('.') }}</span>{% endif %}
    {% if not compact %}<span class="unit-open" aria-hidden="true">↗</span>{% endif %}
   </a>
  {% endfor %}

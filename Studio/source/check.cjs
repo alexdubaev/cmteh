@@ -144,6 +144,20 @@ run(async b=>{
        }
        await p.keyboard.press('Escape');
        assert(await p.locator('.main-nav').isHidden());
+       if(width===390){
+         const first=p.locator('#selection .product-card').first();
+         const rect=await first.boundingBox();
+         assert(rect.width>rect.height && rect.y+rect.height<=844,'first mobile product fits on screen');
+         await p.getByRole('button',{name:'Бренды',exact:true}).click();
+         assert(await p.locator('#brands').isVisible());
+         await p.getByRole('button',{name:'Категории',exact:true}).click();
+         assert(await p.locator('#brands').isHidden());
+         await p.locator('#units a[href="/category/engine"]').click({trial:true});
+         await p.locator('#units a[href="/category/engine"]').focus();
+         await p.keyboard.press('Escape');
+         assert(await p.locator('#units').isHidden());
+         await p.evaluate(()=>scrollTo(0,0));
+       }
        continue;
      }
      await menu.click();

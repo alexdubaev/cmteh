@@ -88,3 +88,38 @@
   .studio .part-code { font-size: 13px; gap: 0 }
   .studio .part-order { flex-direction: column; align-items: stretch; gap: 8px }
 }
+
+@media(max-width:900px) {
+  .studio.shift .part-shelf { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+  .studio.shift #selection .part-shelf .product-card {
+    display: grid;
+    grid-template-columns: clamp(72px,23vw,100px) minmax(0,1fr);
+    grid-template-areas: "picture code" "picture title" "picture facts" "order order";
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 12px;
+    padding: 5px 12px 10px;
+  }
+  .studio.shift #selection .part-picture {
+    grid-area: picture; height: auto; aspect-ratio: 1;
+    align-self: center; flex-direction: column; margin: 0;
+  }
+  .studio.shift #selection .part-picture:has(img) { background: #f6f7f8 }
+  .studio.shift #selection .part-picture img { mix-blend-mode: multiply }
+  .studio.shift #selection .part-link { grid-area: title; font-size: 15px; line-height: 1.3; margin: 1px 0 6px }
+  .studio.shift #selection .part-intro { display: none }
+  .studio.shift #selection .part-code { grid-area: code; margin: 0; gap: 6px; font-size: 18px; line-height: 1.25; letter-spacing: -.025em }
+  .studio.shift #selection .part-code strong { min-width: 0 }
+  .studio.shift #selection .copy-article-button { width: 44px; height: 44px; background: transparent }
+  .studio.shift #selection .part-facts {
+    grid-area: facts; flex-direction: row; justify-content: flex-start; align-self: start;
+    gap: 3px 12px; font-size: 13px; font-weight: 450;
+  }
+  .studio.shift #selection .part-order {
+    grid-area: order; flex-direction: row; align-items: center; gap: 8px;
+    padding-top: 10px; margin-top: 9px; font-size: 16px;
+  }
+  .studio.shift #selection .part-order .card-action { min-height: 44px; min-width: 42%; flex: 0 1 auto; padding: 8px 16px }
+}
+@media(max-width:640px) {
+  .studio.shift .part-shelf { grid-template-columns: minmax(0,1fr) }
+}
