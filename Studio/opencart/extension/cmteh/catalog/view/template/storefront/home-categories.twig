@@ -1,0 +1,24 @@
+{% autoescape 'html' %}
+{% set groups = model.home_categories|default([]) %}
+{% set pictures = ['engine','hydraulics','transmission','filters','fuel','cooling','attachments','electrical','bearings','seals','belts'] %}
+{% if groups %}
+<section class="shell v-units" id="units">
+ <div class="section-heading"><h2>{{ home.categories_title|default('Каталог по узлам') }}</h2><a href="/catalog">{{ home.categories_link_text|default('Весь каталог') }} →</a></div>
+ <div class="v-cells">
+ {% for cat in groups %}
+ <a class="v-cell" href="/category/{{ cat.slug|url_encode }}">
+   <span class="v-name">{{ cat.title }}</span>
+   {% if cat.description|default('') %}<span class="v-desc">{{ cat.description|striptags|trim('.') }}</span>{% endif %}
+   {% if cat.image_url|default('') %}<img class="v-pic" src="{{ cat.image_url }}" alt="" loading="lazy">{% elseif cat.slug in pictures %}<span aria-hidden="true" class="v-pic v-img-{{ cat.slug }}"></span>{% endif %}
+   <span class="v-go" aria-hidden="true">↗</span>
+ </a>
+ {% endfor %}
+ <a class="v-cell catalog-all" href="/catalog"><span class="v-name">{{ home.categories_link_text|default('Весь каталог') }}</span>
+  <span class="v-desc">Все бренды и категории</span>
+  <svg width="66" height="66" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true"><rect x="4" y="4" width="22" height="22" rx="3"/><rect x="38" y="4" width="22" height="22" rx="3"/><rect x="4" y="38" width="22" height="22" rx="3"/><path d="M37 49h24m-12-12v24"/></svg>
+  <span class="v-go" aria-hidden="true">↗</span>
+ </a>
+ </div>
+</section>
+{% endif %}
+{% endautoescape %}

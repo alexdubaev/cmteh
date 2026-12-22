@@ -1,0 +1,31 @@
+{% autoescape 'html' %}
+{% set pictures = ['engine','hydraulics','transmission','filters','fuel','cooling','attachments','electrical','bearings','seals','belts'] %}
+{% set compact = studio in ['axis','shift'] %}
+{% if groups %}
+<section class="shell st-units" id="units">
+ <div class="section-heading"><h2>{{ home.categories_title|default('Каталог по узлам') }}</h2>{% if not compact %}<a href="/catalog">{{ home.categories_link_text|default('Весь каталог') }} →</a>{% endif %}</div>
+ <div class="st-grid">
+ {% for cat in groups %}
+  <a class="st-unit" href="/category/{{ cat.slug|url_encode }}">
+   {% if not compact %}<small>{{ '%02d'|format(loop.index) }}</small>{% endif %}
+   {% if cat.image_url|default('') %}
+     <img loading="lazy" class="pic" src="{{ cat.image_url }}" alt="">
+   {% elseif studio == 'shift' and cat.slug in ['engine','hydraulics','transmission','filters','electrical','bearings'] %}
+     <img loading="lazy" class="night-part night-{{ cat.slug }}" src="{{ assets }}studio/unit-{{ cat.slug }}.webp" alt="">
+   {% elseif studio == 'shift' and cat.slug in pictures %}
+     <span aria-hidden="true" class="night-part night-{{ cat.slug }}"></span>
+   {% elseif cat.slug in pictures %}
+     <span aria-hidden="true" class="pic part-{{ cat.slug }}"></span>
+   {% endif %}
+   <strong>{{ cat.title }}</strong>
+   {% if cat.description|default('') %}<span class="unit-expl">{{ cat.description|striptags|trim('.') }}</span>{% endif %}
+   {% if not compact %}<span class="unit-open" aria-hidden="true">↗</span>{% endif %}
+  </a>
+ {% endfor %}
+  {% if compact %}
+    <a class="st-unit full" href="/catalog"><strong>{{ home.categories_link_text|default('Весь каталог') }}</strong><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+  {% else %}<a class="st-unit full" href="/catalog"><small>∑</small><strong>Весь каталог</strong><span class="unit-expl">Все бренды и категории</span><span class="unit-open" aria-hidden="true">↗</span></a>{% endif %}
+ </div>
+</section>
+{% endif %}
+{% endautoescape %}

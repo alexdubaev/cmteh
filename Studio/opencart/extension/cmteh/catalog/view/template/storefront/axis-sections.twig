@@ -1,0 +1,33 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{% set about = model.guides.about|default(null) %}
+{% set features = home.sections|default([])|filter(s => s.section_type|default('') == 'features' and s.items|default([])) %}
+{% if about or features %}
+<section class="axis-about shell">
+  {% if about %}
+  <div>
+    <h2>{{ about.h1|default(about.title) }}</h2>
+    <p>{{ about.intro|striptags }}</p>
+    <a href="/about">Подробнее о компании</a>
+  </div>
+  {% endif %}
+  {% if features %}
+    <div class="supply-notes">
+     {% for section in features %}
+       {% if section.title|default('') %}<h2 class="visually-hidden">{{ section.title }}</h2>{% endif %}
+       {% for point in section.items %}
+         {% set link=ui.href(point.url|default('')) %}
+         <details>
+           <summary>{{ point.title }}<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7l6 6 6-6"/></svg></summary>
+           <p>{{ point.text }}{% if link %} <a href="{{ link }}">Подробнее<span class="visually-hidden"> о {{ point.title }}</span></a>{% endif %}</p>
+         </details>
+       {% endfor %}
+     {% endfor %}
+    </div>
+  {% endif %}
+</section>
+{% endif %}
+{% for section in home.sections|default([])|filter(s => s.section_type|default('') not in ['home_order','features']) %}
+ <div class="shell">{% include templates ~ 'sections.twig' with {sections:[section]} %}</div>
+{% endfor %}
+{% endautoescape %}

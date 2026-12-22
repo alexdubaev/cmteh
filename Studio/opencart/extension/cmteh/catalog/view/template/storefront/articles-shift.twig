@@ -1,0 +1,32 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{% import templates ~ 'shift-parts.twig' as part %}
+{% import _self as list %}
+{% set entries = model.entries|default([]) %}
+{% set landing = model.landing|default({}) %}
+{% set title = landing.title|default('Статьи') %}
+{% set current = model.page|default(1) %}
+{% set pages = (model.total|default(entries|length) / model.limit|default(12))|round(0, 'ceil') %}
+{% set first = current == 1 ? entries|first : null %}
+{% set rest = first ? entries|slice(1) : entries %}
+<div class="item info">
+<section class="info-night info-list"><div class="shell">
+  {{ part.path([], title) }}
+  <div class="info-title"><h1>{{ landing.h1|default(title) }}</h1></div>
+  {% if first %}{% set photo = first.cover_page|default(first.cover_url|default('')) ?: ui.asset(first.cover_image|default(''))|trim %}
+    <a class="info-first{{ photo ? '' : ' bare' }}" href="/articles/{{ first.slug|url_encode }}"><div><h2>{{ first.title }}</h2>{% if first.excerpt|default('') %}<p>{{ first.excerpt }}</p>{% endif %}{% if first.published_at|default('') %}<time datetime="{{ first.published_at }}">{{ ui.articleDate(first.published_at) }}</time>{% endif %}<span class="item-btn main">Читать статью{{ part.icon('next') }}</span></div>{% if photo %}<img src="{{ photo }}" alt="" fetchpriority="high">{% endif %}</a>
+  {% elseif not entries %}<div class="info-first bare"><div><h2>{{ current > 1 ? 'На этой странице нет материалов' : 'Опубликованных материалов пока нет' }}</h2><a class="item-btn main" href="{{ current > 1 ? '/articles' : '/catalog' }}">{{ current > 1 ? 'К первой странице' : 'Открыть каталог' }}</a></div></div>{% endif %}
+</div></section>
+{% if rest or pages > 1 or current > 1 %}<section class="info-part"><div class="shell">
+  {% if rest %}{{ list.posts(rest) }}{% endif %}
+  {{ part.pager('/articles', current, pages) }}
+</div></section>{% endif %}
+{% include templates ~ 'sections-shift.twig' with {content: landing, sections: landing.sections|default([])} %}
+</div>
+{% endautoescape %}
+{% macro posts(entries) %}{% autoescape 'html' %}
+{% import 'extension/cmteh/catalog/view/template/storefront/ui.twig' as ui %}
+<ul class="info-posts">{% for entry in entries %}{% set photo = entry.cover_card|default(entry.cover_url|default('')) ?: ui.asset(entry.cover_image|default(''))|trim %}
+  <li><a{% if not photo %} class="bare"{% endif %} href="/articles/{{ entry.slug|url_encode }}">{% if photo %}<img src="{{ photo }}" width="480" height="300" loading="lazy" alt="">{% endif %}<div><h3>{{ entry.title }}</h3>{% if entry.excerpt|default('') %}<p>{{ entry.excerpt }}</p>{% endif %}</div>{% if entry.published_at|default('') %}<time datetime="{{ entry.published_at }}">{{ ui.articleDate(entry.published_at) }}</time>{% endif %}</a></li>{% endfor %}
+</ul>
+{% endautoescape %}{% endmacro %}

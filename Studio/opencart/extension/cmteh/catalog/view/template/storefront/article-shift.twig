@@ -1,0 +1,29 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{% import templates ~ 'shift-parts.twig' as part %}
+{% import templates ~ 'articles-shift.twig' as list %}
+{% set article = model.content|default(model.article|default({})) %}
+{% set photo = article.cover_page|default(article.cover_url|default('')) ?: ui.asset(article.cover_image|default(''))|trim %}
+{% set toc = model.headings|default([])|length > 1 ? model.headings : [] %}
+{% set ctaUrl = ui.href(site.article_cta_button_url|default(''))|trim %}
+{% set links = model.relatedLinks|default([])|filter(link => ui.href(link.href|default(''))|trim) %}
+<div class="item info">
+<section class="info-night info-list"><div class="shell">
+  {{ part.path([{url: '/articles', title: 'Статьи'}], article.title) }}
+  <div class="info-first info-article{{ photo ? '' : ' bare' }}"><div><h1>{{ article.title }}</h1>{% if article.excerpt|default('') %}<p>{{ article.excerpt }}</p>{% endif %}
+    {% if article.published_at|default('') %}<time datetime="{{ article.published_at }}">{{ ui.articleDate(article.published_at) }}</time>{% endif %}{% if article.author|default('') %}<span class="info-author">Автор: {{ article.author }}</span>{% endif %}</div>
+    {% if photo %}<img src="{{ photo }}" alt="{{ article.image_alt|default('') }}" fetchpriority="high">{% endif %}</div>
+</div></section>
+<div class="shell info-paper{{ toc ? '' : ' plain' }}">
+  {% if toc %}<nav class="info-toc" aria-label="Оглавление"><b>В этой статье</b>{% for heading in toc %}<a{% if heading.level > 2 %} class="deeper"{% endif %} href="#{{ heading.id|url_encode }}">{{ heading.title }}</a>{% endfor %}</nav>{% endif %}
+  {# Article HTML is cleaned at the catalog boundary before rendering. #}
+  <article class="info-prose">{{ article.body_html|default('')|raw }}</article>
+  <aside class="info-next">
+    {% if site.article_cta_text|default('') or ctaUrl %}<div><b>{{ site.article_cta_text|default('') ?: 'Готовы передать артикулы?' }}</b>{% if ctaUrl and site.article_cta_button_text|default('') %}<a class="item-btn main" href="{{ ctaUrl }}">{{ site.article_cta_button_text }}</a>{% endif %}</div>{% endif %}
+    {% if links %}<div><b>В каталоге</b>{% for link in links %}<a class="info-link" href="{{ ui.href(link.href) }}">{{ link.title }}</a>{% endfor %}</div>{% endif %}
+  </aside>
+</div>
+{% include templates ~ 'sections-shift.twig' with {content: {}, sections: article.sections|default([])} %}
+{% if model.related|default(null) %}<section class="info-part grey"><div class="shell"><h2>Читайте также</h2>{{ list.posts([model.related]) }}</div></section>{% endif %}
+</div>
+{% endautoescape %}

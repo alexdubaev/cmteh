@@ -1,0 +1,16 @@
+{% autoescape 'html' %}
+{% import templates ~ 'shift-parts.twig' as part %}
+{% set landing = model.landing|default({}) %}
+{% set title = landing.title|default('Бренды') %}
+<div class="item info">
+<section class="info-night info-index">{{ part.scene('brands', assets) }}<div class="shell">
+  {{ part.path([], title) }}
+  <div class="info-head wide"><div class="info-say"><h1>{{ landing.h1|default(title) }}</h1>{% if landing.intro|default('') %}<p>{{ landing.intro }}</p>{% endif %}</div></div>
+</div></section>
+<section class="info-part"><div class="shell">
+  {% if brands %}{{ part.marks(brands, assets) }}{% endif %}
+  <div class="info-rest"><div><b>{{ brands ? 'Нет нужной марки?' : 'В каталоге пока нет опубликованных брендов' }}</b><p>Каталог пополняется. Отправьте артикулы списком, менеджер проверит, можем ли мы их поставить.</p></div><a class="item-btn" href="/parts-list">Отправить список</a></div>
+</div></section>
+{% include templates ~ 'sections-shift.twig' with {content: landing, sections: landing.sections|default([])} %}
+</div>
+{% endautoescape %}

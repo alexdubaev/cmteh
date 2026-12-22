@@ -1,0 +1,17 @@
+{% autoescape 'html' %}
+<section class="drawing" aria-labelledby="parts-heading">
+  <div class="shell drawing-inner">
+    <div class="drawing-copy">
+      <h1 id="parts-heading">Запчасти для спецтехники</h1>
+      {% include templates ~ 'studio-find.twig' %}
+    </div>
+    <div class="tender" id="sheet-entry" hidden>
+      <button class="sheet-back" type="button" data-back-search>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+        Поиск одной детали
+      </button>
+      {% include templates ~ 'parts-list.twig' with {embedded:true, excel:true} %}
+    </div>
+  </div>
+</section>
+{% endautoescape %}

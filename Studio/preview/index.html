@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>СМ ТЕХНО · Три главные страницы</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#e5e6e9;background:#202124;font:500 15px/1.3 Arial,sans-serif}
+header{height:60px;background:#141517;color:white;display:flex;align-items:center;gap:14px;padding:0 2vw;border-bottom:1px solid #444}
+header>strong{font-weight:850;font-style:italic;letter-spacing:-.04em;font-size:19px;margin-right:2vw;white-space:nowrap}
+header>strong span{color:#ffcf11}
+nav{display:flex;align-items:stretch;gap:6px;height:100%}
+button,a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;font:inherit;color:inherit;background:transparent;border:0;text-decoration:none;padding:0 16px;cursor:pointer;white-space:nowrap}
+nav a{border-bottom:3px solid transparent;padding-top:3px;color:#b9bcc1}
+nav a[aria-current]{color:white;border-color:#ffcf11}
+nav a:hover,button:hover{background:#282b30}
+button{color:#eee;border:1px solid #505258;border-radius:4px;margin-left:auto}
+#open{color:#111;background:#ffcf11;border-radius:4px;font-weight:650}
+#catalog[hidden]{display:none}
+#catalog{font-size:14px;text-decoration:underline;text-underline-offset:4px;padding-inline:4px}
+@media(max-width:500px){#catalog{font-size:12px}#open,button{padding-inline:6px;margin:0;font-size:12px}header{gap:4px}}
+main{width:100%;height:calc(100dvh - 60px);overflow:auto}
+main img{display:block;width:100%;height:auto;margin:0 auto}
+main.real img{width:1920px;max-width:none}
+@media(max-width:980px){header>strong{display:none}header{font-size:13px;gap:8px}a,button{padding-inline:9px}}
+@media(max-width:700px){header{flex-wrap:wrap;height:99px;gap:3px;padding-bottom:7px;justify-content:center}nav{width:100%;height:46px;justify-content:center}nav a{padding:0 4px;font-size:clamp(10px,3vw,12px)}main{height:calc(100dvh - 99px)}button{margin:0 8px 0 0}}
+</style>
+<header>
+ <strong><span>СМ</span> ТЕХНО</strong>
+ <nav aria-label="Сравнить макеты">
+   <a href="#shift">V5 — Ночная смена</a>
+   <a href="#axis">02 Поиск и список</a>
+   <a href="#desk">03 Снабжение</a>
+ </nav>
+ <a id="catalog" href="#shift-catalog" hidden>Каталог</a>
+ <button type="button" aria-pressed="false">Масштаб 1:1</button>
+ <a id="open" target="_blank" rel="noopener">Открыть сайт ↗</a>
+</header>
+<main tabindex="0"><img width="1920" alt="Полный макет главной страницы"></main>
+<script>
+const nav=[...document.querySelectorAll('nav a')], box=document.querySelector('main'), img=box.querySelector('img'), zoom=document.querySelector('button');
+function change(){
+  const target=nav.find(a=>a.hash===location.hash)||nav[0];
+  const id=target.hash.slice(1);
+  nav.forEach(a=>a===target?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  const catalog=location.hash==='#shift-catalog';
+  const toggle=document.getElementById('catalog');
+  toggle.hidden=id!=='shift';
+  toggle.href=catalog?'#shift':'#shift-catalog';
+  toggle.textContent=catalog?'Главная':'Каталог';
+  document.getElementById('open').href='http://127.0.0.1:3196/'+(catalog?'catalog':'?studio='+id);
+  img.src=catalog?'shift-catalog.jpg':id+'.jpg';img.alt='СМ ТЕХНО · '+target.textContent+(catalog?' · Каталог':'');
+  document.title=img.alt;
+  box.scrollTo(0,0);
+}
+zoom.onclick=()=>{
+  const fraction=box.scrollTop/img.offsetHeight||0;
+  let real=box.classList.toggle('real');
+  zoom.textContent=real?'По ширине':'Масштаб 1:1';
+  zoom.setAttribute('aria-pressed',String(real));box.scrollTo(0,img.offsetHeight*fraction);
+}
+window.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&['1','2','3'].includes(e.key))nav[Number(e.key)-1].click()});
+window.addEventListener('hashchange',change); change();
+</script>
+</html>

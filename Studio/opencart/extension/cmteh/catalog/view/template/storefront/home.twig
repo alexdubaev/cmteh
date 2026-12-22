@@ -1,0 +1,29 @@
+{% autoescape 'html' %}
+{% set brands = model.home_brands|default([]) %}
+{% set groups = model.home_categories|default([]) %}
+{% set enabled = model.home_blocks|default([])|map(b => b.key) %}
+{% set flow = {
+  shift: ['hero','brands','categories','products','sections','order','articles'],
+  axis: ['hero','brands','categories','products','order','articles','sections'],
+  desk: ['hero','brands','products','categories','order','sections','articles']
+} %}
+{% for key in flow[studio] %}
+  {% if key in enabled %}
+    {% if key == 'hero' %}
+      {% include templates ~ 'studio-' ~ studio ~ '.twig' %}
+    {% elseif studio == 'axis' and key in ['articles','sections','order'] %}
+      {% include templates ~ 'axis-' ~ key ~ '.twig' %}
+    {% elseif key == 'categories' %}
+      {% include templates ~ 'studio-units.twig' %}
+    {% else %}
+      {% include templates ~ 'home-' ~ key ~ '.twig' %}
+    {% endif %}
+  {% endif %}
+{% endfor %}
+{% if 'order' in enabled %}{% include templates ~ 'consult.twig' %}{% endif %}
+<nav class="st-links shell" aria-label="Демонстрационные версии">
+  {% for slug, title in {shift:shiftName,axis:'02  Поиск и список',desk:'03  Снабжение'} %}
+  <a href="/?studio={{ slug }}"{% if slug == studio %} aria-current="page"{% endif %}>{{ title }}</a>
+  {% endfor %}
+</nav>
+{% endautoescape %}

@@ -1,0 +1,35 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+<div class="part-shelf">
+ {% for product in rows %}
+  {% set photo = product.main_image_card|default(product.main_image_url|default('')) ?: ui.asset(product.main_image|default('')) %}
+  {% set href = '/product/' ~ product.slug|url_encode %}
+  {% set intro = product.short_description|default('')|striptags|trim %}
+  {% if not intro %}
+    {% set intro = product.seo_description|default('')|striptags|trim %}
+    {% if intro matches '/^[^а-яА-ЯёЁ]+ — [а-яА-ЯёЁ]/u' %}
+      {% set intro = intro|split(' — ', 2)|last %}
+    {% endif %}
+    {% set sentences = intro|split('. ', 2) %}
+    {% set intro = sentences|first ~ (sentences|length > 1 ? '.' : '') %}
+  {% endif %}
+  <article class="product-card">
+   <a class="part-picture" href="{{ href }}" tabindex="-1" aria-hidden="true">
+    {% if photo %}
+      <img src="{{ photo }}" alt="{{ product.title }}" width="480" height="360" loading="lazy" decoding="async">
+    {% else %}
+      {{ ui.noPhoto(22) }}<span>Без фото</span>
+    {% endif %}
+   </a>
+   <div class="part-facts">
+    <span>{{ product.brand }}</span>
+    {% if product.availability_status|default('') in ['in_stock','on_request','out_of_stock'] %}<span>{{ ui.status(product.availability_status) }}</span>{% endif %}
+   </div>
+   <a href="{{ href }}" class="part-link">{{ product.title }}</a>
+   {% if intro and intro|lower != product.title|lower %}<p class="part-intro">{{ intro }}</p>{% endif %}
+   <div class="part-code"><strong>{{ product.sku }}</strong>{{ ui.copy(product.sku) }}</div>
+   <div class="part-order"><strong>{{ ui.price(product) }}</strong>{{ ui.add(product) }}</div>
+  </article>
+ {% endfor %}
+</div>
+{% endautoescape %}

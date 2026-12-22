@@ -1,0 +1,47 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{% set content = model.content|default({}) %}
+{% set slug = model.slug|default('') %}
+{% set title = content.title|default(meta.title|default(company)) %}
+{% set ctaUrl = ui.href(content.button_url|default('')) %}
+<div class="shell page-shell">
+  <div class="breadcrumbs"><a href="/">Главная</a><span>/</span><span>{{ title }}</span></div>
+  <div class="page-title">
+    <h1>{{ content.h1|default(title) }}</h1>
+    {% if content.intro|default('') %}<p>{{ content.intro }}</p>{% endif %}
+    {% if ctaUrl and content.button_text|default('') %}<a class="button primary" href="{{ ctaUrl }}">{{ content.button_text }}</a>{% endif %}
+  </div>
+  {% include templates ~ 'editorial.twig' with {content: content} %}
+  {% if slug == 'contacts' %}
+    <div class="contact-grid contact-cms-tail">
+      <section class="panel contact-card">
+        {% if tel %}<div><small>Телефон</small><a href="{{ tel }}">{{ site.phone }}</a></div>{% endif %}
+        {% if site.email|default('') %}<div><small>Email</small><a href="mailto:{{ site.email }}">{{ site.email }}</a></div>{% endif %}
+        {% set contactAddress = site.legal_address|default('') ?: [site.city|default(''), site.address|default('')]|filter(value => value)|join(', ') %}
+        {% if contactAddress %}<div><small>Адрес</small><strong>{{ contactAddress }}</strong></div>{% endif %}
+        <div><small>Режим работы</small><strong{% if not site.working_hours|default('') %} class="contact-pending"{% endif %}>{{ site.working_hours|default('') ?: 'уточняется' }}</strong></div>
+        <div><small>Мессенджеры</small><strong{% if not site.messengers|default('') %} class="contact-pending"{% endif %}>{{ site.messengers|default('') ?: 'уточняется' }}</strong></div>
+        {% set taxIds = [site.inn|default('') ? 'ИНН ' ~ site.inn : '', site.kpp|default('') ? 'КПП ' ~ site.kpp : '', site.ogrn|default('') ? 'ОГРН ' ~ site.ogrn : '']|filter(value => value) %}
+        {% if site.legal_name|default('') or site.short_name|default('') or taxIds or site.bank_name|default('') %}
+          <div class="contact-requisites"><small>Реквизиты</small>
+            {% if site.legal_name|default('') %}<strong>{{ site.legal_name }}</strong>{% endif %}
+            {% if site.short_name|default('') %}<strong>{{ site.short_name }}</strong>{% endif %}
+            {% if taxIds %}<strong>{{ taxIds|join(' · ') }}</strong>{% endif %}
+            {% if site.bank_name|default('') %}<strong>Банк: {{ site.bank_name }}</strong>{% endif %}
+            {% if site.bik|default('') %}<strong>БИК {{ site.bik }}</strong>{% endif %}
+            {% if site.corr_account|default('') %}<strong>К/с {{ site.corr_account }}</strong>{% endif %}
+            {% if site.account|default('') %}<strong>Р/с {{ site.account }}</strong>{% endif %}
+            {% if site.vat_info|default('') %}<strong>{{ site.vat_info }}</strong>{% endif %}
+          </div>
+        {% endif %}
+        {% if site.yandex_map_src|default('') %}
+          <div style="grid-column:1/-1">
+            <iframe title="Офис на Яндекс Картах" src="{{ site.yandex_map_src }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups" allowfullscreen style="display:block;width:100%;height:clamp(280px,30vw,320px);border:0"></iframe>
+          </div>
+        {% endif %}
+      </section>
+      {% include templates ~ 'lead-form.twig' with {leadType: 'contact'} %}
+    </div>
+  {% endif %}
+</div>
+{% endautoescape %}

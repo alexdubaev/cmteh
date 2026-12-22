@@ -1,0 +1,21 @@
+{% autoescape 'html' %}
+{% set landing = model.landing|default({}) %}
+<div class="shell page-shell request-page">
+  <div class="breadcrumbs"><a href="/">Главная</a><span>/</span><span>{{ landing.title|default('Корзина') }}</span></div>
+  <div class="page-title request-title"><h1>{{ landing.h1|default(landing.title|default('Корзина')) }}</h1>{% if landing.intro|default('') %}<p>{{ landing.intro }}</p>{% endif %}</div>
+  {% include templates ~ 'editorial.twig' with {content: landing} %}
+  <p class="list-transition" id="import"><a href="/parts-list{% if params.article|default('') %}?article={{ params.article|url_encode }}{% endif %}">Проверить список или отправить на расценку</a></p>
+  <div class="request-layout">
+    <section class="request-items panel" data-cart>
+      <div class="section-heading"><div><h2 data-cart-heading>Корзина пока пуста</h2></div></div>
+      <div class="empty-state" data-cart-empty>
+        <p>Найдите деталь в каталоге и добавьте выбранный товар в корзину.</p>
+        <div class="request-empty-actions"><a class="button primary" href="/catalog">Перейти в каталог</a><a class="button secondary" href="/parts-list">Проверить список</a></div>
+      </div>
+      <div class="request-lines" hidden></div>
+      <div class="cart-totals" aria-live="polite" hidden></div>
+    </section>
+    {% include templates ~ 'lead-form.twig' with {leadType: 'request'} %}
+  </div>
+</div>
+{% endautoescape %}

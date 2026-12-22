@@ -1,0 +1,60 @@
+{% autoescape 'html' %}
+{% set order = ['hydraulics','electrical','engine','filters','transmission','bearings'] %}
+{% set nodes = groups|filter(c=>c.slug in order) %}
+{% set focus = nodes|filter(c=>c.slug=='transmission')|first|default(nodes|first) %}
+{% if nodes %}
+<section class="mechanism" id="mechanism" aria-label="Каталог по узлам погрузчика" data-focus="{{ focus.slug }}">
+ <div class="film">
+  <div class="film-stage">
+   <div class="film-photo film-start"><img src="{{ assets }}loader/front.webp" width="1672" height="941" loading="lazy" decoding="async" alt="Фронтальный погрузчик"></div>
+   <div class="film-photo film-cut" aria-hidden="true">
+    <img src="{{ assets }}loader/cut.webp" width="1672" height="941" loading="lazy" decoding="async" alt="">
+    <svg class="film-draft" viewBox="0 0 1672 941" fill="none" stroke="white" stroke-width="1.7" aria-hidden="true">
+     <path pathLength="1" d="M56 823 220 542 382 568 493 623 676 574 704 780 462 907 48 829 436 892 662 798M449 874 490 648 694 588M386 568 438 659 471 900M399 542 457 427 671 393 923 303 984 345 752 412 599 548"/>
+     <path pathLength="1" d="M768 462 867 116 894 99 1187 117 1200 409 1155 641 1123 687 1021 681 1022 443 839 449 742 421M1201 296 1441 310 1581 345 1623 375 1631 565 1660 584 1663 691 1567 693M1260 565Q1491 338 1578 684"/>
+     <path pathLength="1" d="M1184 457 1279 365 1497 361 1564 434 1482 552 1209 551 1184 457M953 500 1109 500 1109 641 958 641ZM1434 314 1447 92 1478 67 1502 89 1481 135 1474 314"/>
+     <circle pathLength="1" cx="774" cy="681" r="177"/><circle pathLength="1" cx="809" cy="690" r="87"/><circle pathLength="1" cx="1412" cy="658" r="154"/><circle pathLength="1" cx="1448" cy="667" r="76"/>
+    </svg>
+   </div>
+   <div class="film-spread" aria-hidden="true">
+    <img src="{{ assets }}loader/spread.webp" width="1672" height="941" loading="lazy" decoding="async" alt="">
+   </div>
+   <div class="film-photo film-macro" aria-hidden="true"></div>
+   <div class="film-vignette"></div>
+   <div class="film-tags" aria-hidden="true"></div>
+   <div class="film-note film-intro">
+    <h2>От машины<br><em>до детали</em></h2>
+    <p>Посмотрите, как устроен погрузчик,<br> и выберите нужный узел.</p>
+    <button class="film-act" type="button" data-to="1">Рассмотреть узлы <span>→</span></button>
+   </div>
+   <div class="film-note film-inside" hidden>
+    <h2>Устройство<br>погрузчика</h2>
+    <p>Под защитными панелями видны двигатель, система охлаждения и трансмиссия.</p>
+    <button class="film-act" type="button" data-to="2">Показать узлы <span>→</span></button>
+   </div>
+   <div class="film-options" aria-label="Выберите узел">
+    {% for slug in order %}{% for cat in nodes|filter(c=>c.slug==slug) %}
+    <a class="film-part" data-key="{{ cat.slug }}" data-photo="{{ assets }}loader/{{ cat.slug }}.webp" href="/category/{{ cat.slug|url_encode }}"><span>{{ cat.title }} <i aria-hidden="true">↗</i></span></a>
+    {% endfor %}{% endfor %}
+   </div>
+   {% for cat in nodes %}
+   <div class="film-note film-topic" data-topic="{{ cat.slug }}" hidden>
+    <button type="button" class="film-back" data-to="2">← &nbsp; Все узлы</button>
+    <h2>{{ cat.title }}</h2>
+    {% if cat.description|default('') %}<p>{{ cat.description|striptags }}</p>{% endif %}
+    <a class="film-act" href="/category/{{ cat.slug|url_encode }}">Перейти к запчастям <span>→</span></a>
+   </div>
+   {% endfor %}
+   <div class="film-light"></div>
+  </div>
+  <div class="film-tools">
+   <button type="button" data-play aria-label="Воспроизвести разбор"><svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M6 3L21 12L6 21Z"/></svg></button>
+   {% for title in ['Машина','Устройство','Выбор узла','Запчасти'] %}
+   <button type="button" data-step="{{ loop.index0 }}"><span>0{{ loop.index }}</span>{{ title }}</button>
+   {% endfor %}
+   <button type="button" data-prev aria-label="Предыдущий этап">←</button><button type="button" data-next aria-label="Следующий этап">→</button>
+  </div>
+ </div>
+</section>
+{% endif %}
+{% endautoescape %}

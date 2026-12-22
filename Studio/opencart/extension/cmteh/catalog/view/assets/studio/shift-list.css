@@ -1,0 +1,163 @@
+/* V5 page «Проценить список». Buttons, quantity fields and icons come from shift-product.css, the toast from shift-info.css. */
+.item-i.upload { -webkit-mask-position: 66.667% 0; mask-position: 66.667% 0 }
+.item-i.trash { -webkit-mask-position: 100% 0; mask-position: 100% 0 }
+.item-i.check { -webkit-mask-position: 0 100%; mask-position: 0 100% }
+.shift-inner[data-night] .shift-search > a[href="/catalog"]::before { -webkit-mask-position: 66.667% 100%; mask-position: 66.667% 100% }
+.shift-inner #main-content .list [hidden] { display: none }
+.shift-inner #main-content .list .info-scene { inset: auto 0 -5.2vw auto; width: 74vw; height: auto; -webkit-mask: linear-gradient(90deg,#0000,#000 14%),linear-gradient(#0000 17%,#000 27%); -webkit-mask-composite: source-in; mask: linear-gradient(90deg,#0000,#000 14%) intersect,linear-gradient(#0000 17%,#000 27%) }
+.shift-inner #main-content .list .info-night::after { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 150px; background: linear-gradient(#030405,#03040500) }
+.shift-inner #main-content .list .list-intro { padding: 38px 0 58px }
+.shift-inner #main-content .list h1 { margin: 0; font: 600 68px/1.06 var(--display); text-transform: uppercase; letter-spacing: -.02em; color: #fff }
+.shift-inner #main-content .list .list-intro p { max-width: 46ch; margin: 14px 0 28px; font-size: 19px; line-height: 1.45; color: #e2dfd8 }
+.shift-inner .list .list-acts { display: flex; gap: 12px }
+.shift-inner .list .list-acts .item-btn.main { padding: 0 26px }
+.shift-inner .list .list-acts .item-btn:not(.main) { min-height: 56px; border-color: #7a7f83; background: #0c0e10b8; color: #fff }
+.shift-inner .list .list-acts .item-btn:not(.main):hover { border-color: var(--spot) }
+.shift-inner .list .list-work { display: grid; grid-template-columns: minmax(0,1fr) 410px; gap: 44px; align-items: start; padding-block: 40px 84px; scroll-margin-top: 100px }
+.shift-inner .list .list-work.drop .list-main { outline: 3px dashed var(--deep); outline-offset: 14px; border-radius: 6px }
+.shift-inner .list .info-link { min-height: 36px; padding: 6px 0; border: 0; background: none; color: inherit; font: 600 16px/1.3 var(--font); cursor: pointer }
+.shift-inner #main-content .list .list-alert { margin: 0 0 20px; padding: 14px 18px; border-radius: 10px; background: #fbe9e2; color: #8a2d0f; font-weight: 600 }
+
+.shift-inner .list .list-entry { display: grid; gap: 16px; margin-bottom: 30px }
+.shift-inner .list .list-entry label b { display: block; font-size: 22px; font-weight: 650; letter-spacing: -.02em }
+.shift-inner .list .list-entry label span { display: block; margin-top: 4px; color: var(--muted) }
+.shift-inner #main-content .list .list-entry textarea { width: 100%; min-height: 252px; padding: 16px 18px; border: 1px solid var(--control-border); border-radius: 12px; background: #fff; color: var(--ink); font: 500 18px/1.65 var(--font); resize: vertical }
+.shift-inner .list .list-entry-acts { display: flex; align-items: center; gap: 24px }
+.shift-inner .list .list-entry-acts .item-btn { flex: none; padding: 0 28px }
+.shift-inner .list .list-entry-acts p { max-width: 62ch; color: var(--muted); font-size: 15px }
+
+.shift-inner .list .list-file { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; padding-bottom: 22px }
+.shift-inner .list .list-file b { display: inline-flex; align-items: center; gap: 10px; min-width: 0; font-size: 18px; font-weight: 650; overflow-wrap: anywhere }
+.shift-inner .list .list-file b span { min-width: 0 }
+.shift-inner .list .list-file label { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px }
+.shift-inner #main-content .list select { width: auto; height: 42px; min-height: 0; padding: 0 10px; border: 1px solid var(--control-border); border-radius: 10px; background: #fff; color: var(--ink); font: 600 15px/1.2 var(--font); letter-spacing: 0 }
+.shift-inner .list .list-bar-acts { display: flex; gap: 22px; margin-left: auto }
+.shift-inner #main-content .list .list-raw { padding: 24px 26px; border-radius: 12px; background: #f3f4f4; font-size: 18px }
+.shift-inner .list .list-notes { margin-bottom: 18px; padding: 0 18px; border-radius: 10px; background: #fff6d6 }
+.shift-inner .list .list-notes summary { padding: 12px 0; font-weight: 600; cursor: pointer }
+.shift-inner #main-content .list .list-notes ul { display: grid; gap: 6px; padding-bottom: 16px; font-size: 15px }
+
+.shift-inner .list .list-tabs { display: flex; gap: 30px; border-bottom: 1px solid var(--control-border) }
+.shift-inner .list .list-tabs button { margin-bottom: -1px; padding: 12px 0 13px; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--muted); font: 600 16px/1.45 var(--font); cursor: pointer }
+.shift-inner .list .list-tabs button:hover { color: var(--ink) }
+.shift-inner .list .list-tabs button[aria-pressed=true] { border-color: var(--spot); color: var(--ink) }
+.shift-inner .list .list-tabs b { margin-left: 5px; color: var(--ink); font-weight: 600 }
+.shift-inner #main-content .list .list-jump { display: none }
+
+.list-table { width: 100%; border-collapse: collapse; table-layout: fixed }
+.list-table th { padding: 16px 14px 10px; color: var(--muted); font-size: 14px; font-weight: 450; text-align: left }
+.list-table td { height: 82px; padding: 12px 14px; border-top: 1px solid var(--edge); vertical-align: middle; overflow-wrap: anywhere }
+.list-table tbody tr:first-child td { border-top: 0 }
+.list-table :is(th,td):first-child { width: 58px; padding-left: 0; color: var(--muted); font-size: 14px }
+.list-table th:nth-child(2) { width: 23% }
+.list-table th:nth-child(4) { width: 270px }
+.list-table th:nth-child(5) { width: 170px }
+.list-table :is(th,td):last-child { width: 56px; padding: 0; text-align: right }
+.list-table tbody tr:hover { background: #fafaf8 }
+.list-table tr.dup { background: #fff6d6 }
+.list-table tr.dup:hover { background: #fff1c1 }
+.list-table tr.ask { background: #f3f4f4 }
+.list-table tr.pick td:first-child { box-shadow: inset 4px 0 var(--spot); padding-left: 14px }
+.list-table .none td { height: 120px; text-align: center; color: var(--muted); font-size: 16px }
+.list-sku { display: flex; align-items: center; gap: 16px }
+.list-sku img { flex: none; width: 56px; height: 56px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; object-fit: contain }
+.list-sku b { min-width: 0; font: 600 25px/1.2 var(--display) }
+.shift-inner #main-content .list .list-sku input { width: 100%; min-width: 0; height: 46px; min-height: 0; padding: 0 12px; border: 1px solid var(--control-border); border-radius: 10px; background: #fff; color: var(--ink); font: 600 18px/1.2 var(--font) }
+.shift-inner .list-table td a { font-weight: 600; text-decoration: none }
+.shift-inner .list-table td a:hover { text-decoration: underline }
+.list-table td:nth-child(3) b { font-weight: 600 }
+.list-table td small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px }
+.list-state { display: flex; align-items: center; gap: 7px; font-size: 15px }
+.list-state .item-i { width: 26px; height: 26px; margin-left: -4px }
+.list-state + small { padding-left: 26px }
+.shift-inner #main-content .list-table select { width: 100% }
+.list-del { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: #676e73; cursor: pointer }
+.list-del:hover { background: #f6e4dc; color: #9b3412 }
+.shift-inner .list .list-more { margin: 18px 0 24px }
+.shift-inner .list .list-under { display: flex; align-items: center; gap: 26px; padding-top: 20px; border-top: 1px solid var(--control-border) }
+.shift-inner .list .list-under p { margin-left: auto; color: var(--muted); font-size: 15px }
+
+.shift-inner .list .list-send { padding: 28px; border-radius: 14px; background: #f3f4f4; scroll-margin-top: 100px }
+.shift-inner #main-content .list .list-send h2 { margin: 0; font-size: 32px }
+.shift-inner #main-content .list .list-send > p { margin-top: 14px }
+.shift-inner #main-content .list .list-send > ul { display: grid; gap: 10px; margin: 16px 0 22px }
+.shift-inner .list .list-sum { display: grid; gap: 9px; margin: 16px 0 0; padding-bottom: 20px; border-bottom: 1px solid #ccd2d5 }
+.shift-inner .list .list-sum div { display: flex; justify-content: space-between; gap: 12px }
+.shift-inner .list .list-sum dt { color: var(--muted) }
+.shift-inner .list .list-sum dd { font-weight: 650 }
+.shift-inner .list .list-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px }
+.shift-inner .list .list-fields .wide { grid-column: 1/-1 }
+.shift-inner .list .list-fields label { display: grid; align-content: start; gap: 6px; min-width: 0; margin: 0; color: var(--muted); font: 450 14px/1.4 var(--font) }
+.shift-inner #main-content .list .list-fields :is(input,textarea) { width: 100%; min-height: 48px; padding: 11px 14px; border: 1px solid var(--control-border); border-radius: 10px; background: #fff; color: var(--ink); font: 450 16px/1.4 var(--font) }
+.shift-inner #main-content .list .list-fields textarea { min-height: 76px; resize: vertical }
+.shift-inner #main-content .list .list-fields [aria-invalid=true] { border-color: var(--danger) }
+.shift-inner #main-content .list ::placeholder { color: #696f74; opacity: 1 }
+.shift-inner .list .field-error { color: var(--danger); font-size: 14px }
+.shift-inner .list .list-agree { display: grid; grid-template-columns: 22px minmax(0,1fr); gap: 4px 10px; margin: 18px 0; color: var(--muted); font-size: 14px; line-height: 1.4 }
+.shift-inner #main-content .list .list-agree input { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--spot) }
+.shift-inner .list .list-agree label { margin: 0; font: inherit }
+.shift-inner .list .list-agree a { text-decoration: underline; text-underline-offset: 3px }
+.shift-inner .list .list-agree .field-error { grid-column: 2 }
+.shift-inner .list .list-send .item-btn { width: 100% }
+.shift-inner .list .list-send .item-btn + .item-btn { margin-top: 10px }
+.shift-inner #main-content .list .list-hint { margin-top: 14px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere }
+.shift-inner #main-content .list .list-hint + .list-hint { margin-top: 6px }
+.list-toast { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 18px; width: max-content }
+.list-toast :is(a,button) { min-height: 32px; padding: 4px 0; border: 0; background: none; color: var(--spot); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer }
+.list-toast :focus-visible { outline: 3px solid var(--spot); outline-offset: 3px }
+
+@media(min-width:901px) and (min-height:1040px) { .shift-inner .list .list-send { position: sticky; top: 104px } }
+@media(max-width:1500px) {
+  .shift-inner .list .list-work { grid-template-columns: minmax(0,1fr) 340px; gap: 28px }
+  .shift-inner .list .list-send { padding: 24px 20px }
+  .list-table :is(th,td) { padding-inline: 8px }
+  .list-table :is(th,td):first-child { width: 40px }
+  .list-table th:nth-child(2) { width: 25% }
+  .list-table th:nth-child(4) { width: 200px }
+  .list-table th:nth-child(5) { width: 156px }
+  .list-table :is(th,td):last-child { width: 46px }
+  .shift-inner .list .list-table .item-btn.small { padding: 6px 14px; font-size: 14px; white-space: normal }
+  .list-sku { gap: 12px }
+  .list-sku b { font-size: 21px }
+}
+@media(max-width:1180px) { .shift-inner .list .list-work { grid-template-columns: minmax(0,1fr) } }
+@media(max-width:900px) {
+  .shift-inner #main-content .list .info-scene { right: -40vw; bottom: 0; left: auto; width: 170vw; opacity: .5 }
+  .shift-inner #main-content .list .list-intro { padding: 24px 0 34px }
+  .shift-inner #main-content .list h1 { font-size: clamp(32px,10vw,56px) }
+  .shift-inner #main-content .list .list-intro p { margin-bottom: 22px; font-size: 17px }
+  .shift-inner .list .list-acts { flex-direction: column }
+  .shift-inner .list .list-work { gap: 34px; padding-block: 28px 46px; scroll-margin-top: 70px }
+  .shift-inner .list .info-link { min-height: 44px }
+  .shift-inner .list .list-entry-acts { flex-wrap: wrap; gap: 12px 20px }
+  .shift-inner .list .list-entry-acts .item-btn { flex: 1 1 100% }
+  .shift-inner #main-content .list .list-entry textarea { min-height: 200px; font-size: 17px }
+  .shift-inner .list .list-file { gap: 10px 18px; padding-bottom: 12px }
+  .shift-inner .list .list-file b { width: 100% }
+  .shift-inner .list .list-file label { width: 100%; justify-content: space-between }
+  .shift-inner #main-content .list select { height: 46px; font-size: 16px }
+  .shift-inner .list .list-bar-acts { margin: 0 }
+  .shift-inner .list .list-tabs { gap: 22px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
+  .shift-inner .list .list-tabs button { flex: none; min-height: 46px; margin: 0; white-space: nowrap }
+  .shift-inner #main-content .list .list-jump { display: inline-flex; align-items: center; padding: 10px 0 }
+  .list-table, .list-table tbody { display: block }
+  .list-table thead { display: none }
+  .list-table tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; align-items: center; margin-inline: calc((100% - 100vw)/2); padding: 16px calc((100vw - 100%)/2); border-top: 1px solid var(--edge) }
+  .list-table td, .list-table :is(td):first-child, .list-table td:last-child { width: auto; height: auto; padding: 0; border: 0 }
+  .list-table tr:not(.none) td:first-child { display: none }
+  .list-table .none { text-align: center }
+  .list-table .none td { grid-column: 1/-1; padding: 26px 0 }
+  .list-table td:nth-child(2) { grid-area: 1/1 }
+  .list-table td:nth-child(3) { grid-area: 2/1/3/3 }
+  .list-table td:nth-child(3):empty { display: none }
+  .list-table td:nth-child(4) { grid-area: 3/1/4/3 }
+  .list-table td:nth-child(5) { grid-area: 4/1 }
+  .list-table td:last-child { grid-area: 1/2; align-self: start }
+  .list-table tr.pick { box-shadow: inset 4px 0 var(--spot) }
+  .list-sku b { font-size: 24px }
+  .shift-inner .list .list-more { width: 100% }
+  .shift-inner .list .list-under { flex-wrap: wrap; gap: 12px 20px }
+  .shift-inner .list .list-under p { width: 100%; margin: 0 }
+  .shift-inner .list .list-send { padding: 22px 18px; scroll-margin-top: 70px }
+  .shift-inner .list .list-fields { grid-template-columns: minmax(0,1fr) }
+}

@@ -1,0 +1,43 @@
+{% autoescape 'html' %}
+<aside class="finder" id="finder" aria-labelledby="finder-title">
+ <h2 id="finder-title">Подбор запчастей</h2>
+ <form id="article-search" action="/catalog" method="get" role="search" data-desk-search>
+  <div class="search-wrap">
+   <label for="header-article-search">Артикул или название</label>
+   <input id="header-article-search" name="q" type="search" placeholder="{{ home.hero_search_placeholder|default('Артикул, OEM-номер или название') }}" minlength="2" maxlength="64" aria-expanded="false" aria-autocomplete="list" aria-controls="search-options" role="combobox" autocomplete="off">
+   <div class="search-popover" hidden>
+    <div class="search-popover-title"></div>
+    <div id="search-options" role="listbox" aria-label="Поисковые подсказки"></div>
+    <button class="search-all" type="button" hidden>Показать все результаты →</button>
+   </div>
+  </div>
+  <div class="desk-filters">
+   {% if model.brands|default([]) %}
+    <label>Производитель<select name="brand"><option value="">Все бренды</option>
+     {% for maker in model.brands %}<option value="{{ maker.slug }}">{{ maker.name }}</option>{% endfor %}
+    </select></label>
+   {% endif %}
+   {% if model.categories|default([]) %}
+    <label>Узел<select name="category"><option value="">Все узлы</option>
+     {% for item in model.categories %}<option value="{{ item.slug }}">{{ item.title }}</option>{% endfor %}
+    </select></label>
+   {% endif %}
+  </div>
+  <button class="button primary" type="submit"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>{{ home.hero_search_button_text|default('Найти') }} запчасти</button>
+ </form>
+ {% if secondary and home.hero_secondary_button_text|default('') %}
+ <a class="finder-upload" href="{{ secondary }}"{% if secondary == '/parts-list' %} data-toggle-bulk aria-controls="find-bulk" aria-expanded="false"{% endif %}>
+  <svg width="35" height="38" viewBox="0 0 36 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path fill="none" d="M5 2h17l9 9v26H5z"/><path d="M21 2v10h10M11 17h14v14H11zM11 22h14M11 26h14M17 17v14"/><path d="M21 3v9h9" fill="#ffc000"/></svg>
+  <span><strong>{{ home.hero_secondary_button_text }}</strong>{% if secondary == '/parts-list' %}<small>Ввести список или загрузить файл</small>{% endif %}</span>
+  <span aria-hidden="true" class="upload-mark">{{ secondary == '/parts-list' ? '+' : '↗' }}</span>
+ </a>
+ {% endif %}
+ <noscript><a href="/brands">Выбрать бренд</a> · <a href="/parts-list">Проверить список или файл</a></noscript>
+</aside>
+{% if secondary == '/parts-list' and home.hero_secondary_button_text|default('') %}
+ <section class="bulk-area" id="find-bulk" aria-labelledby="bulk-title" hidden>
+  <div class="section-heading"><h2 id="bulk-title">{{ home.hero_secondary_button_text }}</h2><button type="button" data-close-bulk>Свернуть ×</button></div>
+  {% include templates ~ 'parts-list.twig' with {embedded:true} %}
+ </section>
+{% endif %}
+{% endautoescape %}

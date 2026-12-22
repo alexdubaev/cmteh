@@ -1,0 +1,18 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{% for section in home.sections|default([]) %}
+ {% if section.section_type|default('') == 'features' and section.items|default([]) %}
+ 
+ <section class="shell v-features">
+ <h2>{{ section.title }}</h2>
+ <div>{% for point in section.items %}{% set link=ui.href(point.url|default('')) %}
+ <article><svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="{{ ['M2 9l14-6 14 6-14 6zM2 16l14 6 14-6M2 23l14 6 14-6','M20 20l9 9M24 13A11 11 0 1 1 2 13a11 11 0 1 1 22 0M8 13h10M13 8v10','M5 2h15l7 7v21H5zM19 2v8h8M9 15h14M9 20h14M9 25h14M14 15v10','M2 29h28M5 29V4h14v25m0-16h8v16M9 10h6M9 15h6M9 20h6'][loop.index0 % 4] }}"/></svg>
+ <h3>{% if link %}<a href="{{ link }}">{{ point.title }}</a>{% else %}{{ point.title }}{% endif %}</h3><p>{{ point.text }}</p></article>{% endfor %}</div>
+ </section>
+
+ {% elseif section.section_type|default('') != 'home_order' %}
+ <div class="shell">{% include templates ~ 'sections.twig' with {sections:[section]} %}</div>
+ {% endif %}
+{% endfor %}
+{% include templates ~ 'business.twig' %}
+{% endautoescape %}

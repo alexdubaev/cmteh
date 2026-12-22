@@ -1,0 +1,161 @@
+{% autoescape 'html' %}
+{# V5: one layout for every product, only the data changes. axis and desk keep product.twig. #}
+{% import templates ~ 'ui.twig' as ui %}
+{% import _self as part %}
+{% set product = model.product|default({}) %}
+{% set brand = brands|filter(item => item.name == product.brand)|first %}
+{% set heading = model.heading|default(product.heading|default(product.title ~ ' ' ~ product.brand ~ ' ' ~ product.sku)) %}
+{% set photos = [] %}
+{% set mainPhoto = product.main_image_url|default('') ?: ui.asset(product.main_image|default(''))|trim %}
+{% if mainPhoto %}{% set photos = [{url: mainPhoto, page: product.main_image_page|default(mainPhoto), card: product.main_image_card|default(mainPhoto), alt: heading}] %}{% endif %}
+{% for image in product.images|default([]) %}
+  {% set photo = image.image_url|default('') ?: ui.asset(image.image|default(''))|trim %}
+  {% if photo and photo not in photos|map(item => item.url) %}{% set photos = photos|merge([{url: photo, page: image.image_page|default(photo), card: image.image_card|default(photo), alt: image.alt_text|default('') ?: heading}]) %}{% endif %}
+{% endfor %}
+{% set codes = {'oem': 'OEM-номер', 'mpn': 'Номер производителя', 'supplier': 'Номер поставщика', 'previous': 'Прежний номер', 'superseded': 'Заменённый номер'} %}
+{% set relationLabels = {'analog': 'Аналог', 'oem_cross': 'Перекрёстный OEM-номер', 'compatible': 'Совместимая позиция', 'superseded_by': 'Замена'} %}
+{% set symbols = {RUB: '₽', USD: '$', EUR: '€', CNY: 'CN¥', GBP: '£', KZT: '₸', JPY: '¥'} %}
+{% set managed = product.inventory_managed|default(false) %}
+{% set offers = managed ? product.offers|default([]) : [] %}
+{% set fixed = not managed and product.price_status|default('') == 'fixed' and product.price is not null %}
+{% set chosen = 0 %}
+{% for offer in offers|reverse %}{% if offer.availability_status == 'in_stock' %}{% set chosen = offers|length - loop.index %}{% endif %}{% endfor %}
+
+{# The machine list is an ordinary OpenCart attribute named «Применяемость». #}
+{% set specs = [] %}
+{% set machines = [] %}
+{% set items = product.specification_items|default([]) %}
+{% if not items %}{% for name, value in product.specifications|default({}) %}{% set items = items|merge([{name: name, value: value}]) %}{% endfor %}{% endif %}
+{% for item in items %}
+  {% if item.name|lower|trim == 'применяемость' %}
+    {% for machine in item.value|replace({';': ',', "\r": '', "\n": ','})|split(',') %}{% if machine|trim %}{% set machines = machines|merge([machine|trim]) %}{% endif %}{% endfor %}
+  {% elseif item.value|default('')|trim != '' %}
+    {% set specs = specs|merge([{name: item.name, value: item.value ~ (item.unit|default('') ? ' ' ~ item.unit : '')}]) %}
+  {% endif %}
+{% endfor %}
+<div class="item">
+  <div class="item-night">
+    <div class="shell">
+      <nav class="item-path" aria-label="Путь">
+        <a href="/">Главная</a><span>/</span><a href="/catalog">Каталог</a><span>/</span>
+        {% if product.category|default(null) %}<a href="/category/{{ product.category.slug|url_encode }}">{{ product.category.title }}</a><span>/</span>{% endif %}
+        {% if brand %}<a href="/brand/{{ brand.slug|url_encode }}">{{ product.brand }}</a><span>/</span>{% elseif product.brand %}<span>{{ product.brand }}</span><span>/</span>{% endif %}
+        <span aria-current="page">{{ product.sku }}</span>
+      </nav>
+      <div class="item-hero">
+        <div class="item-id">
+          <h1><span class="item-sku{{ product.sku|length > 16 ? ' longest' : (product.sku|length > 9 ? ' long' : '') }}">{{ product.sku }}</span> {{ heading|replace({'-': '‑'}) }}</h1>
+          <div class="item-under">
+            <strong>{{ offers and product.availability_status != 'in_stock' ? 'Под заказ' : ui.status(product.availability_status) }}{% if ui.part(product.part_type|default(''))|trim %}, {{ ui.part(product.part_type)|lower }}{% endif %}</strong>
+            <span class="item-copy"><button class="item-btn small" type="button" data-copy="{{ product.sku }}"><i class="item-i copy" aria-hidden="true"></i>Скопировать артикул</button><span class="copy-article-feedback" role="status"></span></span>
+          </div>
+        </div>
+        <div class="item-gallery">
+          {% if photos %}
+            <button class="item-shot" type="button" data-zoom aria-label="Увеличить фото"><img src="{{ photos[0].page }}" alt="{{ photos[0].alt }}" width="900" height="900" fetchpriority="high"><span><i class="item-i search" aria-hidden="true"></i>Увеличить</span></button>
+            {% if photos|length > 1 %}<div class="item-mini" role="group" aria-label="Фото товара">
+              {% for image in photos|slice(0, 8) %}<button type="button" data-view="{{ loop.index0 }}" aria-label="Фото {{ loop.index }}" aria-pressed="{{ loop.first ? 'true' : 'false' }}"><img src="{{ image.card }}" data-page="{{ image.page }}" data-full="{{ image.url }}" alt="{{ image.alt }}" width="130" height="84"></button>{% endfor %}
+            </div>{% endif %}
+          {% else %}
+            <div class="item-shot none"><img src="{{ assets }}studio/no-photo.webp" alt="" width="900" height="900"><span>Фото пока нет</span></div>
+          {% endif %}
+        </div>
+        <form class="item-order" id="warehouse-offers" data-order>
+          <h2>Склад и цена</h2>
+          <fieldset class="item-stores"><legend>Склад</legend>
+            {% for offer in offers %}
+              <label><input type="radio" name="store" value="{{ offer.offer_id }}"{{ loop.index0 == chosen ? ' checked' }}
+                data-offer-id="{{ offer.offer_id }}" data-offer-version="{{ offer.offer_version }}" data-warehouse-code="{{ offer.warehouse.code }}" data-warehouse-name="{{ offer.warehouse.name }}"
+                data-warehouse-city="{{ offer.warehouse.city }}" data-delivery-term="{{ offer.delivery_term }}" data-price="{{ offer.price }}">
+                <b>{{ offer.warehouse.name }}</b><b class="cost">{{ offer.price is not null ? part.money(offer.price, '₽') : 'По запросу' }}</b>
+                <small>{{ offer.availability_status == 'in_stock' ? 'В наличии' : 'Под заказ' }}, {{ offer.delivery_term ?: 'срок уточнит менеджер' }}</small></label>
+            {% else %}
+              <label><input type="radio" name="store" value="" checked data-price="{{ fixed ? product.price }}" data-symbol="{{ symbols[product.currency|default('')]|default(product.currency|default('')) }}">
+                <b>Наличие и срок</b><b class="cost">{{ fixed ? ui.price(product) : 'По запросу' }}</b>
+                <small>{{ product.availability_status|default('') ? ui.status(product.availability_status) ~ ', срок уточнит менеджер' : 'Уточнит менеджер' }}</small></label>
+            {% endfor %}
+          </fieldset>
+          <div class="item-sum"><span>Сумма</span><output data-sum>{{ offers ? (offers[chosen].price is not null ? part.money(offers[chosen].price, '₽') : 'По запросу') : (fixed ? ui.price(product) : 'По запросу') }}</output></div>
+          <div class="item-line">{{ part.quantity(product.sku) }}
+            {% if managed and not offers %}
+              <button class="item-btn main" type="button" data-ask="Уточните цену и срок поставки.">Запросить</button>
+            {% else %}
+              {% set offer = offers[chosen]|default(null) %}
+              <button class="item-btn main cart" type="button" data-add-article="{{ product.sku }}" data-title="{{ product.title }}" data-brand="{{ product.brand }}" data-product-id="{{ product.id }}"
+                {% if offer %}data-offer-id="{{ offer.offer_id }}" data-offer-version="{{ offer.offer_version }}" data-warehouse-code="{{ offer.warehouse.code }}" data-warehouse-name="{{ offer.warehouse.name }}"
+                data-warehouse-city="{{ offer.warehouse.city }}" data-delivery-term="{{ offer.delivery_term }}" data-price="{{ offer.price }}"{% endif %}>В корзину</button><span class="request-announcement" role="status" aria-live="polite"></span>
+            {% endif %}
+          </div>
+          <p>Заявка не резервирует товар. Условия подтвердит менеджер.{% if product.offers_partial|default(false) %} Показана часть складов.{% endif %}</p>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="shell item-info">
+    <div>
+      <section><h2>Описание</h2><div class="item-text">
+        {% set full = product.full_description_html|default('')|striptags|trim != '' %}
+        {% if product.short_description|default('')|trim %}<p>{{ product.short_description }}</p>{% endif %}
+        {# The catalog boundary supplies separately named, sanitized HTML when present. #}
+        {% if full %}{{ product.full_description_html|raw }}{% elseif not product.short_description|default('')|trim %}<p>{{ heading }}. Подробности по артикулу {{ product.sku }} уточнит менеджер.</p>{% endif %}
+      </div></section>
+      <section><h2>Подходит для техники</h2>
+        {% if machines %}<ul class="item-machines">{% for machine in machines %}<li>{{ machine }}</li>{% endfor %}</ul>{% endif %}
+        <form class="item-fit" data-fit><label>Проверить совместимость: модель и серийный номер<input name="machine" maxlength="200" placeholder="Например, номер с таблички" autocomplete="off" required></label><button class="item-btn" type="submit">Проверить</button></form>
+      </section>
+    </div>
+    <div>
+      <section><h2>Характеристики</h2><dl class="item-specs">
+        <div><dt>Артикул</dt><dd>{{ product.sku }}</dd></div>
+        {% if product.brand %}<div><dt>Бренд</dt><dd>{% if brand %}<a href="/brand/{{ brand.slug|url_encode }}">{{ product.brand }}</a>{% else %}{{ product.brand }}{% endif %}</dd></div>{% endif %}
+        {% if product.category|default(null) %}<div><dt>Категория</dt><dd><a href="/category/{{ product.category.slug|url_encode }}">{{ product.category.title }}</a></dd></div>{% endif %}
+        {% if product.mpn|default('') and product.mpn != product.sku %}<div><dt>Номер производителя</dt><dd>{{ product.mpn }}</dd></div>{% endif %}
+        {% for spec in specs %}<div><dt>{{ spec.name }}</dt><dd>{{ spec.value }}</dd></div>{% endfor %}
+      </dl></section>
+      {% if product.codes|default([]) %}<section><h2>Дополнительные номера</h2><dl class="item-specs">
+        {% for code in product.codes %}<div><dt>{{ codes[code.code_type]|default('Дополнительный номер') }}</dt><dd>{{ code.code }}</dd></div>{% endfor %}
+      </dl></section>{% endif %}
+      {% set documents = product.documents|default([])|filter(item => ui.asset(item.file|default(''))|trim) %}
+      {% if documents %}<section><h2>Файлы</h2><div class="item-files">
+        {% for document in documents %}<a href="{{ ui.asset(document.file)|trim }}" target="_blank" rel="noopener noreferrer"><b>{{ document.title|default('Документ ' ~ loop.index) }}</b><span>PDF</span></a>{% endfor %}
+      </div></section>{% endif %}
+      {# Site-wide stubs ("уточняется", "согласуется") repeat on every card and say nothing: show only concrete texts. #}
+      {% for key in ['delivery', 'documents'] %}
+        {% set title = attribute(site, 'product_' ~ key ~ '_title')|default('') %}{% set text = attribute(site, 'product_' ~ key ~ '_text')|default('') %}
+        {% if title and text and not (text|lower matches '/уточн|согласу/u') %}<section><h2>{{ title }}</h2><div class="item-text"><p>{{ text }}</p></div></section>{% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% set related = {} %}
+  {% for relation in product.relations|default([]) %}
+    {% if relation.product.slug != product.slug %}
+      {% set entry = related[relation.product.slug]|default({product: relation.product, kinds: []}) %}
+      {% set kinds = relation.relation_type in entry.kinds ? entry.kinds : entry.kinds|merge([relation.relation_type]) %}
+      {% set related = related|merge({(relation.product.slug): {product: entry.product, kinds: kinds}}) %}
+    {% endif %}
+  {% endfor %}
+  {% set analogs = related|filter(entry => 'analog' in entry.kinds) %}
+  {% set linked = related|filter(entry => 'analog' not in entry.kinds) %}
+  {% set other = model.related|default([])|filter(item => item.slug != product.slug and item.slug not in related|keys)|slice(0, 4)|map(item => {product: item, kinds: []}) %}
+  {% if analogs or linked or other %}<div class="item-more"><div class="shell">
+    {% if analogs %}<section><header><h2>Аналоги</h2></header>{{ part.table(analogs, relationLabels, assets) }}</section>{% endif %}
+    {% if linked %}<section><header><h2>Связанные позиции</h2></header>{{ part.table(linked, relationLabels, assets) }}</section>{% endif %}
+    {% if other %}<section><header><h2>Другие товары категории</h2>{% if product.category|default(null) %}<a href="/category/{{ product.category.slug|url_encode }}">{{ product.category.title }}</a>{% endif %}</header>{{ part.table(other, relationLabels, assets) }}</section>{% endif %}
+  </div></div>{% endif %}
+  {% if photos %}<dialog class="item-zoom" aria-label="Фото товара"><header><b>{{ product.sku }}</b><button class="item-btn small" type="button" data-close-zoom>Закрыть</button></header><img src="{{ photos[0].url }}" alt="{{ photos[0].alt }}" loading="lazy">
+    {% if photos|length > 1 %}<footer><button class="item-btn small" type="button" data-turn="-1" aria-label="Предыдущее фото"><i class="item-i next back" aria-hidden="true"></i></button><span data-of></span><button class="item-btn small" type="button" data-turn="1" aria-label="Следующее фото"><i class="item-i next" aria-hidden="true"></i></button></footer>{% endif %}</dialog>{% endif %}
+</div>
+{% endautoescape %}
+{% macro money(value, symbol) %}{% autoescape 'html' %}{{ value|number_format(value == value|round(0) ? 0 : 2, ',', ' ') }} {{ symbol }}{% endautoescape %}{% endmacro %}
+{% macro quantity(sku) %}{% autoescape 'html' %}<span class="item-qty"><button type="button" data-step="-1" aria-label="Меньше: {{ sku }}">−</button><input inputmode="numeric" maxlength="6" value="1" autocomplete="off" aria-label="Количество: {{ sku }}"><button type="button" data-step="1" aria-label="Больше: {{ sku }}">+</button></span>{% endautoescape %}{% endmacro %}
+{% macro table(entries, labels, assets) %}{% autoescape 'html' %}
+{% import 'extension/cmteh/catalog/view/template/storefront/ui.twig' as ui %}
+<table class="item-table"><thead><tr><th>Артикул</th><th>Наименование</th><th>Бренд</th><th>Цена</th><th>Наличие</th><th>Количество</th><th><span class="item-hidden">Действие</span></th></tr></thead><tbody>
+{% for entry in entries %}{% set row = entry.product %}{% set photo = row.main_image_card|default(row.main_image_url|default('')) ?: ui.asset(row.main_image|default(''))|trim %}
+<tr><td><span class="item-pic"><img src="{{ photo ?: assets ~ 'studio/no-photo-small.webp' }}" alt="" width="56" height="56" loading="lazy"><b>{{ row.sku }}</b></span></td>
+  <td><a href="/product/{{ row.slug|url_encode }}">{{ row.title }}</a>{% set kinds = entry.kinds|filter(kind => kind != 'analog' and labels[kind] is defined) %}{% if kinds %}<small>{{ kinds|map(kind => labels[kind])|join(', ') }}</small>{% endif %}</td>
+  <td>{{ row.brand }}</td><td>{{ row.price_status|default('') == 'fixed' ? ui.price(row) : (row.inventory_managed|default(false) ? 'По складам' : 'По запросу') }}</td><td>{{ ui.status(row.availability_status) }}</td>
+  {% if row.inventory_managed|default(false) %}<td></td><td><a class="item-btn small" href="/product/{{ row.slug|url_encode }}#warehouse-offers">Выбрать склад</a></td>
+  {% else %}<td>{{ _self.quantity(row.sku) }}</td><td><button class="item-btn small" type="button" data-add-article="{{ row.sku }}" data-title="{{ row.title }}" data-brand="{{ row.brand }}" data-product-id="{{ row.id }}">В корзину</button><span class="request-announcement" role="status" aria-live="polite"></span></td>{% endif %}</tr>
+{% endfor %}</tbody></table>
+{% endautoescape %}{% endmacro %}

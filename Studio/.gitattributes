@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Файл сверяется побайтно, переводы строк не менять.
+opencart/extension/cmteh/system/seed-cleanup.json -text

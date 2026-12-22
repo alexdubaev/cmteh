@@ -1,0 +1,36 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{% set order = home.sections|default([])|filter(s => s.section_type|default('') == 'home_order') %}
+{% set guides = model.guides|default([]) %}
+{% if order or guides.delivery|default(null) or guides.payment|default(null) %}
+<section class="supply-guide">
+ <div class="shell">
+  {% for section in order %}
+    {% set target = ui.href(section.button_url|default('')) %}
+    <div class="axis-heading">
+      <h2>{{ section.title|default('Как заказать запчасти') }}</h2>
+      {% if target and section.button_text|default('') %}<a href="{{ target }}">{{ section.button_text }}</a>{% endif %}
+    </div>
+    {% if section.items|default([]) %}
+    <ol class="supply-steps">
+      {% for step in section.items %}<li><h3>{{ step.title }}</h3>{% if step.text|default('') %}<p>{{ step.text }}</p>{% endif %}</li>{% endfor %}
+    </ol>
+    {% endif %}
+  {% endfor %}
+  {% if guides.delivery|default(null) or guides.payment|default(null) %}
+    <div class="delivery-info">
+      <div class="shipping" role="img" aria-label="Перевозка запчастей автотранспортом"></div>
+      <div>
+        {% for key in ['delivery','payment'] %}
+        {% if guides[key]|default(null) %}{% set info=guides[key] %}
+          <h3><a href="/{{ key }}">{{ info.title }}</a></h3>
+          <p>{{ info.intro|striptags }}</p>
+        {% endif %}{% endfor %}
+        <a href="/contacts">Контакты и реквизиты</a>
+      </div>
+    </div>
+  {% endif %}
+ </div>
+</section>
+{% endif %}
+{% endautoescape %}

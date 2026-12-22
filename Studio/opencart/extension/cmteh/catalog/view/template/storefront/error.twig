@@ -1,0 +1,13 @@
+{% autoescape 'html' %}
+<div class="shell page-shell">
+  <div class="panel empty-state not-found">
+    {% if page == 'not_found' %}
+      <h1>Страница не найдена</h1><p>Возможно, адрес изменился. Введите артикул в строке поиска вверху страницы или откройте каталог. Если нужна цена и срок по списку, отправьте его на расценку.</p>
+      <div class="error-actions"><a class="button primary" href="/catalog">Открыть каталог</a><a class="button secondary" href="/parts-list">Проценить список или файл</a></div>
+    {% else %}
+      <h1>Не удалось загрузить страницу</h1><p>Обновите страницу или попробуйте ещё раз позже. Артикул или список можно отправить на расценку со страницы списка.</p>
+      <div class="error-actions"><button class="button primary" type="button" data-reload>Повторить</button><a class="button secondary" href="/parts-list">Проценить список или файл</a></div>
+    {% endif %}
+  </div>
+</div>
+{% endautoescape %}

@@ -1,0 +1,64 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{# The V5 catalogue menu reads its counts, photos and logos from data attributes (studio/shift-menu.mjs). #}
+{% set totals = model.menu_totals|default({}) %}
+{% set menuBrand = page == 'brand' ? model.brand.slug|default('') : (page == 'catalog' ? params.brand|default('') : '') %}
+{% set menuPhotos = ['engine','hydraulics','transmission','filters','fuel','cooling','attachments','electrical','bearings','seals','belts'] %}
+<header class="site-header" id="site-header" tabindex="-1">
+  {% if tel or site.email|default('') %}<div class="header-mobile-contacts"><div class="shell">
+    {% if tel %}<a href="{{ tel }}">{{ site.phone }}</a>{% endif %}
+    {% if site.email|default('') %}<a href="mailto:{{ site.email }}">{{ site.email }}</a>{% endif %}
+    {% if site.city|default('') %}<span>{{ site.city }}</span>{% endif %}
+  </div></div>{% endif %}
+  <div class="shell header-inner">
+    <a class="brand" href="/" aria-label="{{ company ? company ~ " — главная" : "Главная" }}">{% if site.logo_url|default('') %}<img class="brand-logo" src="{{ site.logo_url }}"{% if 'images/sm-techno-logo-transparent.webp' in site.logo_url %} srcset="{{ assets }}images/sm-techno-logo-440.webp 440w, {{ site.logo_url }} 720w" sizes="220px"{% endif %} alt="" width="220" height="86">{% else %}{{ company|default("Главная") }}{% endif %}</a>
+    <details class="catalog-menu">
+      <summary><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 4h18M1 10h18M1 16h13"/></svg>Каталог</summary>
+      <div class="catalog-menu-panel">
+        <section><strong>Категории</strong><a href="/catalog"{% if totals.all|default(0) %} data-count="{{ totals.all }}"{% endif %} data-photo="{{ assets }}studio/menu-all.webp">Все товары</a>
+          {% for category in categories %}{% set amounts = totals.category[category.slug]|default({}) %}{% set amount = menuBrand ? amounts[menuBrand]|default(0) : amounts|reduce((sum, count) => sum + count, 0) %}<a{% if totals %} data-count="{{ amount }}" data-by="{{ amounts|json_encode }}"{% endif %} data-text="{{ category.description|default('')|striptags|trim|trim('.') }}" data-photo="{{ category.slug in menuPhotos ? assets ~ 'studio/menu-' ~ category.slug ~ '.webp' : category.image_url|default('') ?: assets ~ 'studio/menu-all.webp' }}" href="{% if page == 'brand' %}{{ ui.catalogHref({}, {brand:model.brand.slug,category:category.slug}) }}{% elseif page == 'catalog' and params.brand|default('') %}{{ ui.catalogHref({}, {brand:params.brand,category:category.slug}) }}{% else %}/category/{{ category.slug|url_encode }}{% endif %}">{% if category.parent_slug|default('') %}<span aria-hidden="true">↳ </span>{% endif %}{{ category.title }}</a>{% endfor %}
+        </section>
+        <section><strong>Бренды</strong><a href="/brands">Все бренды</a>
+          {% for brand in brands %}{% set mark = brand.image_url|default('') ?: (brand.slug in ['john-deere','caterpillar'] ? assets ~ 'studio/brand-' ~ brand.slug ~ '.png' : '') %}<a{% if totals.brand[brand.slug]|default(0) %} data-count="{{ totals.brand[brand.slug] }}"{% endif %} data-brand="{{ brand.slug }}"{% if mark %} data-mark="{{ mark }}"{% endif %} href="/brand/{{ brand.slug|url_encode }}">{{ brand.name }}</a>{% endfor %}
+        </section>
+      </div>
+    </details>
+    {% if homeFinder %}
+  <nav id="main-navigation" class="main-nav" aria-label="Основная навигация">
+    <div class="shell main-nav-inner">{% for item in headerNav %}{% if item.url|default('') == '/catalog' %}<a href="/catalog" class="nav-full">Весь каталог</a>{% else %}{{ ui.nav(item) }}{% endif %}{% endfor %}</div>
+  </nav>
+    {% else %}
+    <div id="article-search" class="header-search">
+      <div class="search-wrap compact">
+        <form class="search-box compact" action="/catalog" method="get" role="search">
+          <span class="search-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg></span>
+          <input id="header-article-search" name="q" value="{{ page == 'catalog' ? params.q|default('') : '' }}" placeholder="{{ home.hero_search_placeholder|default('Введите артикул или OEM-номер') }}" aria-label="Поиск запчастей" minlength="2" maxlength="64" aria-expanded="false" aria-autocomplete="list" aria-controls="search-options" role="combobox" autocomplete="off">
+          <button type="submit">{{ home.hero_search_button_text|default('Найти') }}</button>
+        </form>
+        <div class="search-popover" hidden>
+          <div class="search-popover-title"></div>
+          <div id="search-options" role="listbox" aria-label="Поисковые подсказки"></div>
+          <button class="search-all" type="button" hidden>Показать все результаты →</button>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    <div class="header-actions">
+      <div class="header-contacts">
+        {% if tel %}<a class="header-phone" href="{{ tel }}"><strong>{{ site.phone }}</strong></a>{% endif %}
+        {% if site.email|default('') %}<a class="header-email" href="mailto:{{ site.email }}">{{ site.email }}</a>{% endif %}
+        {% if site.city|default('') %}<span class="header-city">{{ site.city }}</span>{% endif %}
+      </div>
+      <a class="request-link" href="/request" aria-label="Корзина" data-cart-link="Корзина">
+        <img class="request-icon" src="{{ assets }}images/cart-icon-black.webp" alt="" width="20" height="20" aria-hidden="true"><span class="request-label">Корзина</span><b data-cart-count hidden></b>
+      </a>
+    </div>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-navigation" aria-label="Открыть меню"><span></span><span></span><span></span></button>
+  </div>
+  {% if not homeFinder %}
+  <nav id="main-navigation" class="main-nav" aria-label="Основная навигация">
+    <div class="shell main-nav-inner">{% for item in headerNav %}{% if item.url|default('') == '/catalog' %}<a href="/catalog" class="nav-full">Весь каталог</a>{% else %}{{ ui.nav(item) }}{% endif %}{% endfor %}</div>
+  </nav>
+  {% endif %}
+</header>
+{% endautoescape %}
