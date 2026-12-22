@@ -1,0 +1,35 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{% set isBrand=page == 'brand' %}
+{% set current=isBrand ? model.brand : model.category %}
+{% set label=isBrand ? current.name : current.title %}
+{% set facets=isBrand ? categories : brands %}
+{% set readable=facets|filter(x=>x.matches is not defined or x.matches>0) %}
+<div class="shell page-shell collection-page v-collection">
+ <div class="breadcrumbs"><a href="/">Главная</a><span>/</span><a href="/catalog">Каталог</a>{% if isBrand %}<span>/</span><a href="/brands">Бренды</a>{% endif %}<span>/</span><span>{{ label }}</span></div>
+ <div class="v-intro">
+  <div><h1>{% if isBrand %}Запчасти {{ label }}{% else %}{{ current.h1|default(label) }}{% endif %}</h1>
+   {% set intro=current.intro|default('') ?: current.description|default('') %}
+   {% if intro %}<p>{{ intro|striptags }}</p>{% endif %}
+  </div>
+  {% if isBrand %}{% include templates ~ 'v3-mark.twig' with {brand:current} %}{% elseif current.image_url|default('') %}<img class="v-mark" src="{{ current.image_url }}" alt="">{% endif %}
+ </div>
+ {% if not isBrand %}
+ {% set children=categories|filter(x=>x.parent_slug|default('')==current.slug) %}
+ {% if children %}<nav class="v-other" aria-label="Подкатегории">{% for child in children %}<a href="/category/{{ child.slug|url_encode }}">{{ child.title }} →</a>{% endfor %}</nav>{% endif %}
+ {% endif %}
+ <div class="v-facet">
+ <strong>{{ isBrand ? 'По узлам' : 'Бренд запчасти' }}</strong>
+ <a href="{{ model.collection_path }}" aria-current="page">{{ isBrand ? 'Все узлы' : 'Все бренды' }} <small>{{ model.total }}</small></a>
+ {% for x in readable %}
+ <a href="{{ ui.catalogHref({}, {brand:isBrand ? current.slug : x.slug,category:isBrand ? x.slug : current.slug}) }}">{{ isBrand ? x.title : x.name }}{% if x.matches is defined %} <small>{{ x.matches }}</small>{% endif %}</a>
+ {% endfor %}
+ </div>
+ <div class="v-toolbar"><a href="{{ ui.catalogHref({},isBrand ? {brand:current.slug} : {category:current.slug}) }}">Все фильтры и сортировка →</a></div>
+ {% if model.products|default([]) %}
+ <div class="product-grid">{% for product in model.products %}{{ ui.card(product) }}{% endfor %}</div>
+ {% else %}<div class="panel empty-state"><p>По этому разделу пока нет опубликованных товаров.</p><a class="button primary" href="/parts-list">Запросить запчасть</a></div>{% endif %}
+ {{ ui.collectionPagination(model.collection_path,model.page,model.total,model.limit) }}
+ {% if isBrand and site.brand_business_text|default('') %}<p class="v-b2b">{{ site.brand_business_text }}</p>{% endif %}
+</div>
+{% endautoescape %}

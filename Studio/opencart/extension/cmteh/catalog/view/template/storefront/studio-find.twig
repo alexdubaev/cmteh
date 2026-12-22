@@ -1,0 +1,31 @@
+{% autoescape 'html' %}
+<form id="article-search" class="st-find" action="/catalog" method="get" role="search" data-desk-search>
+  <div class="search-wrap">
+    <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 6 6"/></svg>
+    <input id="header-article-search" name="q" type="search" placeholder="{{ studio == 'axis' ? 'Артикул или название' : 'Артикул, OEM или название' }}" aria-label="Артикул, OEM или название" minlength="2" maxlength="64" aria-expanded="false" aria-autocomplete="list" aria-controls="search-options" role="combobox" autocomplete="off">
+    <div class="search-popover" hidden>
+      <div class="search-popover-title"></div>
+      <div id="search-options" role="listbox" aria-label="Поисковые подсказки"></div>
+      <button class="search-all" type="button" hidden>Показать все результаты →</button>
+    </div>
+  </div>
+  {% if studio == 'desk' and model.brands|default([]) %}
+    <select name="brand" aria-label="Бренд запчастей"><option value="">Все бренды</option>
+      {% for b in model.brands %}<option value="{{ b.slug }}">{{ b.name }}</option>{% endfor %}
+    </select>
+  {% endif %}
+  <button type="submit">{{ home.hero_search_button_text|default('Найти') }}{% if studio != 'axis' %}<span aria-hidden="true">→</span>{% endif %}</button>
+</form>
+{% if studio != 'desk' %}
+<div class="st-quick">
+  {% if studio == 'axis' %}
+    <a href="/parts-list" data-open-sheet aria-controls="sheet-entry" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M14 9v12"/></svg>
+      Список из Excel
+    </a>
+  {% else %}
+  <a href="/parts-list"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 16v5h18v-5M12 16V3m-6 6 6-6 6 6"/></svg>Загрузить список</a>{% endif %}
+  <button type="button" data-open-quick>{% if studio == 'axis' %}<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v5a4 4 0 0 1-4 4h-4"/><rect x="3" y="11" width="4" height="7" rx="1"/><rect x="17" y="11" width="4" height="7" rx="1"/></svg>Запросить подбор{% else %}Помочь с подбором <span aria-hidden="true">↗</span>{% endif %}</button>
+</div>
+{% endif %}
+{% endautoescape %}

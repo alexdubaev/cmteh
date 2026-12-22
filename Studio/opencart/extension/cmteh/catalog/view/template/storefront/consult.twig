@@ -1,0 +1,15 @@
+{% autoescape 'html' %}
+{% set help=home.sections|default([])|filter(s=>s.section_type|default('')=='home_order')|first %}
+{% if help.text_html|default('') %}
+<section class="consult">
+ <div class="shell">
+  <div class="consult-intro">
+  <div class="request-guide">{{ help.text_html|raw }}</div>
+  <div class="contact-choice">{% if tel %}<a href="{{ tel }}">{{ site.phone }}</a>{% endif %}{% if site.email|default('') %}<a href="mailto:{{ site.email }}">{{ site.email }}</a>{% endif %}</div>
+  <a href="/parts-list" class="v-more">Отправить список или файл{% if studio != 'axis' %} →{% endif %}</a>
+  </div>
+  {% include templates ~ 'lead-form.twig' with {leadType:'contact',compact:false} %}
+ </div>
+</section>
+{% endif %}
+{% endautoescape %}

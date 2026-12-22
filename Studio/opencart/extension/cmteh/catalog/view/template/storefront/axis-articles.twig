@@ -1,0 +1,22 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{% if model.entries|default([]) %}
+<section class="axis-reading shell">
+  <div>
+    <h2>{{ home.articles_title|default('Статьи') }}</h2>
+    {% if home.articles_link_text|default('') %}<a href="/articles">{{ home.articles_link_text }}</a>{% endif %}
+  </div>
+  <div>
+    {% for entry in model.entries|slice(0,3) %}
+      {% set cover = entry.cover_url|default('') ?: ui.asset(entry.cover_image|default('')) %}
+      <article>
+        {% if cover %}<img src="{{ cover }}" alt="" width="160" height="112" loading="lazy">{% endif %}
+        <h3><a href="/articles/{{ entry.slug|url_encode }}">{{ entry.title }}</a></h3>
+        {% if entry.excerpt|default('') %}<p>{{ entry.excerpt }}</p>{% endif %}
+        {% if entry.published_at|default('') %}<time datetime="{{ entry.published_at }}">{{ ui.articleDate(entry.published_at) }}</time>{% endif %}
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endautoescape %}

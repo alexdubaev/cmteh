@@ -1,0 +1,20 @@
+{% autoescape 'html' %}
+{% set standard = heroPhoto == assets ~ 'images/hero-industrial-v3.webp' %}
+<section class="shell supply-desk" aria-label="Запчасти для спецтехники">
+ <div class="desk-feature">
+  {% if home.hero_title|default('') %}<h1>{{ home.hero_title }}</h1>{% endif %}
+  {% if home.hero_text|default('') %}<p>{{ home.hero_text }}</p>{% endif %}
+  {% if heroPhoto %}
+  <picture>
+   {% if mobilePhoto and (not standard or mobilePhoto != assets ~ 'images/hero-industrial-v3-mobile.webp') %}<source media="(max-width: 820px)" srcset="{{ mobilePhoto }}">{% endif %}
+   <img src="{{ standard ? assets ~ 'evolution/drive.webp' : heroPhoto }}" alt="{{ standard ? 'Детали бортового редуктора в разборе' : home.hero_image_alt|default('') }}" width="2172" height="724" fetchpriority="high">
+  </picture>
+  {% endif %}
+  <div class="desk-links">
+   {% if primary and home.hero_primary_button_text|default('') %}<a href="{{ primary }}"{% if primary == '/catalog' %} data-hero-catalog-cta{% endif %}>{{ home.hero_primary_button_text }} <span aria-hidden="true">→</span></a>{% endif %}
+   <a class="model-help" href="/contacts" data-open-quick>Подбор по модели <span aria-hidden="true">↗</span></a>
+  </div>
+ </div>
+ {% include templates ~ 'finder.twig' %}
+</section>
+{% endautoescape %}

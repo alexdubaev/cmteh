@@ -1,0 +1,19 @@
+{% autoescape 'html' %}
+{% set guides=model.guides|default([]) %}
+{% if guides.about|default(null) %}
+<section class="supplier">
+ <div class="shell supplier-inner">
+  <div class="supplier-text">
+   <h2>{{ guides.about.h1|default(guides.about.title) }}</h2>
+   <p>{{ guides.about.intro|striptags }}</p>
+   <div class="numbers">
+    <a href="/catalog"><b>{{ model.total }}</b><span>Товары</span></a>
+    <a href="/brands"><b>{{ model.brands|length }}</b><span>Бренды</span></a>
+    <a href="/catalog"><b>{{ model.categories|length }}</b><span>Категории</span></a>
+   </div>
+   <a class="button secondary" href="/about">Подробнее о компании →</a>
+  </div>
+ </div>
+</section>
+{% endif %}
+{% endautoescape %}

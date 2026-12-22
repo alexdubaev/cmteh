@@ -1,0 +1,13 @@
+{% autoescape 'html' %}
+<div class="shell page-shell">
+  <div class="breadcrumbs"><a href="/">Главная</a><span>/</span><span>Бренды</span></div>
+  {% set landing = model.landing|default({}) %}
+  <div class="page-title"><h1>{{ landing.h1|default(landing.title|default('Бренды')) }}</h1>{% if landing.intro|default('') %}<p>{{ landing.intro }}</p>{% endif %}</div>
+  {% include templates ~ 'editorial.twig' with {content: landing} %}
+  <div class="brand-cards">
+    {% for brand in brands %}
+      <a class="brand-card panel" href="/brand/{{ brand.slug|url_encode }}">{% include templates ~ 'v3-mark.twig' %}<h2>{{ brand.name }}</h2><p>{{ brand.description }}</p><strong>Открыть каталог →</strong></a>
+    {% else %}<p>В каталоге пока нет опубликованных брендов.</p>{% endfor %}
+  </div>
+</div>
+{% endautoescape %}

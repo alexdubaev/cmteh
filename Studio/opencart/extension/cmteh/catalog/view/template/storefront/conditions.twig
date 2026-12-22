@@ -1,0 +1,18 @@
+{% autoescape 'html' %}
+{% set guides=model.guides|default([]) %}
+{% if guides.delivery|default(null) or guides.payment|default(null) %}
+<section class="terms shell">
+ <div class="shipping" role="img" aria-label="Перевозка запчастей автотранспортом"></div>
+ <div class="term-text">
+  <h2>Условия поставки</h2>
+  {% for key in ['delivery','payment'] %}
+   {% if guides[key]|default(null) %}{% set info=guides[key] %}
+    <div><h3><a href="/{{ key }}">{{ info.title }} <span aria-hidden="true">↗</span></a></h3>
+    <p>{{ info.intro|striptags }}</p></div>
+   {% endif %}
+  {% endfor %}
+  <a class="v-more" href="/contacts">Контакты и реквизиты →</a>
+ </div>
+</section>
+{% endif %}
+{% endautoescape %}

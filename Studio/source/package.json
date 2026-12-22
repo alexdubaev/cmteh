@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "@fontsource-variable/golos-text": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "esbuild": "^0.28.2",
+    "sculta-3d": "^0.4.7",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  },
+  "scripts": {
+    "model": "node gears.mjs && esbuild shaft.mjs --bundle --format=esm --minify --outfile=../opencart/extension/cmteh/catalog/view/assets/studio/shaft.js",
+    "test": "node check.cjs"
+  }
+}

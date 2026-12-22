@@ -1,0 +1,54 @@
+{% autoescape 'html' %}
+{# V5: information pages. Texts come from the page record, requisites and phones from «Контакты и настройки». #}
+{% import templates ~ 'ui.twig' as ui %}
+{% import templates ~ 'shift-parts.twig' as part %}
+{% set content = model.content|default({}) %}
+{% set slug = model.slug|default('') %}
+{% set title = content.title|default(meta.title|default(company)) %}
+{% set scenes = {delivery: 'info-road', payment: 'info-aside', about: 'info-firm', contacts: 'info-reach'} %}
+{% set ctaUrl = ui.href(content.button_url|default(''))|trim %}
+{% set sections = content.sections|default([]) %}
+{% set address = [site.city|default(''), site.address|default('')]|filter(value => value)|join(', ') ?: site.legal_address|default('') %}
+{% set requisites = [
+  ['Название', site.short_name|default('') ?: site.legal_name|default('')], ['ИНН', site.inn|default('')], ['КПП', site.kpp|default('')], ['ОГРН', site.ogrn|default('')],
+  ['Банк', site.bank_name|default('')], ['БИК', site.bik|default('')], ['К/с', site.corr_account|default('')], ['Р/с', site.account|default('')], ['НДС', site.vat_info|default('')]
+]|filter(row => row[1]) %}
+{% set card = slug == 'contacts' or slug == 'payment' and requisites %}
+<div class="item info">
+<section class="info-night {{ scenes[slug]|default('info-plain') }}">{{ part.scene(scenes[slug] is defined ? slug : 'empty', assets) }}<div class="shell">
+  {{ part.path([], title) }}
+  <div class="info-head{{ card ? '' : ' wide' }}"><div class="info-say"><h1>{{ content.h1|default(title) }}</h1>
+    {% if slug == 'contacts' %}
+      {% if tel %}<a class="info-call" href="{{ tel }}">{{ site.phone }}</a>{% endif %}
+      {% if site.phones|default([]) %}<ul class="info-phones">{% for phone in site.phones %}<li><span>{{ phone.label }}</span><a href="{{ phone.href }}">{{ phone.phone }}</a></li>{% endfor %}</ul>{% endif %}
+      {% if site.email|default('') %}<a class="info-mail" href="mailto:{{ site.email }}">{{ site.email }}</a>{% endif %}
+      {% if site.working_hours|default('') and site.working_hours|lower != 'уточняется' %}<p>Режим работы: {{ site.working_hours }}</p>{% endif %}
+      {% if site.messengers|default('') and site.messengers|lower != 'уточняется' %}<p>Мессенджеры: {{ site.messengers }}</p>{% endif %}
+    {% endif %}
+    {% if content.intro|default('') %}<p>{{ content.intro }}</p>{% endif %}
+    {% if ctaUrl and content.button_text|default('') %}<a class="item-btn main info-gap" href="{{ ctaUrl }}">{{ content.button_text }}</a>{% endif %}
+  </div>
+  {% if slug == 'contacts' %}<div class="info-card">{% include templates ~ 'lead-form.twig' with {leadType: 'contact'} %}</div>
+  {% elseif card %}<section class="info-card"><h2>Реквизиты</h2>{{ part.requisites(requisites) }}{{ part.takeAll(requisites, 'Скопировать всё', true) }}</section>{% endif %}
+  </div>
+</div></section>
+{% if slug == 'about' %}
+  {% set intro = sections|filter(section => section.section_type|default('') == 'columns' and section.items|default([]) and not section.items|filter(item => item.url|default('') starts with '/brand/'))|first %}
+  {% set sections = sections|filter(section => section != intro) %}
+  {% set company_rows = [['Полное название', site.legal_name|default('')|replace({'ОБЩЕСТВО С ОГРАНИЧЕННОЙ ОТВЕТСТВЕННОСТЬЮ': 'Общество с ограниченной ответственностью'})], ['ИНН', site.inn|default('')], ['ОГРН', site.ogrn|default('')], ['Офис', address]]|filter(row => row[1]) %}
+  <section class="info-part"><div class="shell info-duo"><div>
+    {% if intro and intro.title|default('') %}<h2>{{ intro.title }}</h2>{% endif %}
+    {% for item in intro ? intro.items : [] %}{% set href = ui.href(item.url|default(''))|trim %}<div class="info-how"><h2>{{ item.title|default('') }}</h2><p class="info-lead">{{ item.text|default('') }}</p>{% if href and item.button_text|default('') %}<a class="item-btn main" href="{{ href }}">{% if href == '/parts-list' %}{{ part.icon('table') }}{% endif %}{{ item.button_text }}</a>{% endif %}</div>{% endfor %}
+  </div>{% if company_rows %}<div><h2>Данные компании</h2>{{ part.requisites(company_rows) }}<p class="info-after"><a class="info-link" href="/contacts">Все реквизиты и адрес</a></p></div>{% endif %}</div></section>
+{% endif %}
+{% include templates ~ 'sections-shift.twig' with {content: content, sections: sections} %}
+{% if slug == 'contacts' and (address or requisites) %}
+  {% set full = requisites|merge(site.legal_address|default('') ? [['Юр. адрес', site.legal_address]] : []) %}
+  <section class="info-part"><div class="shell info-duo info-spot">
+  {% if address %}<div class="info-where"><h2>Офис</h2><p class="info-place">{{ address|replace({'-': '‑'}) }}</p><div class="info-acts"><a class="item-btn" href="https://yandex.ru/maps/?text={{ address|split(', литера')|first|url_encode }}" target="_blank" rel="noopener noreferrer">Открыть на карте</a><button class="item-btn" type="button" data-take="{{ address }}">{{ part.icon('copy') }}Скопировать адрес</button></div>
+    {% if site.yandex_map_src|default('') %}<div class="info-map"><iframe title="Офис на Яндекс Картах" src="{{ site.yandex_map_src }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups" allowfullscreen></iframe></div>{% endif %}</div>{% endif %}
+  {% if requisites %}<div><h2>Реквизиты</h2>{{ part.requisites(full) }}<p class="info-after">{{ part.takeAll(full, 'Скопировать все реквизиты') }}</p></div>{% endif %}
+  </div></section>
+{% endif %}
+</div>
+{% endautoescape %}

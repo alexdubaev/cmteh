@@ -1,0 +1,137 @@
+/* V1-only launch fixes. Loaded last, from the base layout only; V2 lists its own styles. */
+
+/* Contacts in the header (task 01) */
+.header-city { color: var(--muted); font-size: 13px; line-height: 1.3; }
+.header-mobile-contacts { display: none; }
+@media (max-width: 1100px) {
+  .header-mobile-contacts { display: block; border-bottom: 1px solid var(--line); background: var(--surface-light); }
+  .header-mobile-contacts .shell { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-height: 40px; font-size: 13px; line-height: 1.3; }
+  .header-mobile-contacts a { display: inline-flex; align-items: center; min-height: 40px; color: var(--text); font-weight: 600; }
+  .header-mobile-contacts span { color: var(--muted); }
+}
+@media (max-width: 359px) {
+  .header-mobile-contacts span { display: none; }
+}
+
+/* Contacts page and footer requisites (task 01) */
+.contact-card .contact-requisites { grid-column: 1 / -1; display: grid; gap: 6px; }
+.contact-card .contact-requisites strong { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.contact-card .contact-pending { color: var(--muted); font-weight: 500; }
+.footer-requisites { color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+/* ==========================================================================
+   Task 05: visual fixes (V1 only). Tokens first, then components.
+   ========================================================================== */
+:root {
+  /* One heading scale: every h2 is smaller than the page h1 (min 28px on inner pages). */
+  --h2-section: clamp(22px, 1.2vw + 14px, 30px);
+  --h2-panel: clamp(20px, .6vw + 16px, 24px);
+  --h3-size: 18px;
+  --control-border: #869195;        /* 3.2:1 on white, WCAG 1.4.11 */
+  --text-breadcrumb: #5f6b70;       /* 5.4:1 on white */
+  --text-breadcrumb-light: #5f6b70;
+  --space-section: var(--space-5);
+}
+
+/* --- Layout rhythm: gutters 16/24 and one section step ------------------- */
+.shell { width: min(calc(100% - 32px), var(--shell)); }
+@media (min-width: 1024px) { .shell { width: min(calc(100% - 48px), var(--shell)); } }
+main .section { padding-block: var(--space-5); margin-block: 0; }
+main .home-categories, main .home-products, main .articles-home-section { padding-block: var(--space-5); margin-block: 0; }
+main .section-heading { margin-bottom: var(--space-3); }
+
+/* --- Headings: one family (Oswald) for h2/h3, sizes from tokens ----------- */
+:is(main, footer, dialog) h2:not(#v1) { font-family: var(--font-heading); font-size: var(--h2-panel); font-weight: 600; line-height: 1.15; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+:is(main, footer, dialog) h3:not(#v1) { font-family: var(--font-heading); font-size: var(--h3-size); font-weight: 600; line-height: 1.2; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+main .section .section-heading h2:not(#v1) { font-size: var(--h2-section); text-transform: uppercase; }
+main :is(.prose, .article-prose) h2:not(#v1) { font-size: var(--h2-section); }
+main :is(.prose, .article-prose) h3:not(#v1) { font-size: 20px; }
+
+/* --- Contrast ------------------------------------------------------------ */
+.breadcrumbs, .breadcrumbs a, .breadcrumbs span { color: var(--text-breadcrumb); }
+.brand-card strong, .brand-card-code, .steps-grid article > span, .feature-number, .suggestion-code { color: var(--text-accent-link); }
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea, .search-box.compact, .header-search .search-box.compact { border-color: var(--control-border); }
+.header-search .search-box.compact { border-color: var(--control-border); }
+
+/* --- One focus ring; skip-link target is not outlined --------------------- */
+:is(a, button, input, textarea, select, summary, [tabindex]):focus-visible:not(#v1) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+:is(main, header)[tabindex="-1"]:is(:focus, :focus-visible):not(#v1):not(#v2) { outline: none; }
+/* Back-to-top is an icon button at every width (48x48); the text lives in aria-label. */
+.back-to-top { padding: 0; width: 48px; }
+.back-to-top span { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* --- Type floor: no body text below 12px ---------------------------------- */
+.breadcrumbs, .catalog-toolbar, .catalog-partial, .check, .filter-links a, .form-message, .import-message { font-size: 13px; }
+.pagination a { font-size: 14px; }
+.sku, .product-trust span, .request-line small, .request-line span { font-size: 13px; }
+.product-trust strong, .spec-list div, .text-link, .document-list strong { font-size: 14px; }
+.footer-grid p, .footer-grid a, .cms-item > p, .cms-item > small, .bulk-paste label, .bulk-file strong, .bulk-file p { font-size: 13px; }
+.search-example, .suggestion-code, .search-all, .brand-stats span, .active-filters a, .hero-copy .eyebrow { font-size: 12px; }
+.catalog-menu summary, .request-link, .request-label { font-size: 13px; }
+.steps-grid article > span, .feature-number { font-size: 13px; }
+.reset-filters { font-size: 13px; }
+
+/* --- Tap targets: 44px ----------------------------------------------------- */
+select, .facet-form select, .catalog-toolbar select { min-height: 44px; }
+main summary { min-height: 44px; box-sizing: border-box; padding-block: 10px; cursor: pointer; }
+.filter-disclosure > summary { padding-block: 10px; }
+.reset-filters, .active-filters-reset, .all-brands, .brand-list .all-brands, .section-heading > a, .text-link, .template-link { display: inline-flex; align-items: center; justify-content: flex-start; min-height: 44px; }
+.reset-filters { justify-content: center; }
+.pagination a { min-width: 44px; min-height: 44px; }
+.pagination-slot { min-height: 44px; }
+.filter-links a { min-height: 44px; }
+.active-filters a { min-height: 44px; }
+.catalog-menu summary, .request-link { min-height: 44px; }
+label:has(> input[type="radio"]) { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+input[type="radio"] { width: 24px; height: 24px; flex: none; }
+
+/* --- Text links are distinguishable without colour ------------------------ */
+main p a:not(.button):not(.card-action), .list-transition a, .consent-field a, .request-line a, .form-hint a, .quick-fallback { color: var(--text-link); text-decoration: underline; text-underline-offset: 3px; }
+.list-transition { margin: 0 0 var(--space-3); }
+.list-transition a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+/* --- Buttons: pressed state, honest disabled cursor ----------------------- */
+:is(.button, .card-action, button.sort-apply):active:not(:disabled) { transform: translateY(1px); filter: brightness(.94); }
+button:disabled { cursor: not-allowed; }
+button:disabled[aria-busy="true"], button:disabled[data-busy] { cursor: wait; }
+
+/* --- Product card, grids and details -------------------------------------- */
+.product-card .sku strong { overflow-wrap: anywhere; }
+.product-details { align-items: start; }
+.product-details article { padding: var(--space-4); }
+.product-details .prose { padding: 0; }
+.product-details :is(h2, h3) { overflow-wrap: anywhere; hyphens: auto; }
+.article-big > span:first-child { flex: 0 1 auto; }
+.product-placeholder-compact { min-height: 0; }
+.product-ask { display: grid; gap: var(--space-2); align-content: start; }
+.product-ask p { margin: 0; color: var(--muted); }
+.product-info .button.ask-quote { margin-top: 9px; }
+.error-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+
+/* --- Catalog filters: closed in markup, open on desktop through CSS ------- */
+@media (min-width: 821px) {
+  .filter-disclosure::details-content { content-visibility: visible; display: block; }
+  .filter-disclosure > summary { display: none; }
+}
+
+/* --- Home hero: who we are, where, which brands, quote link --------------- */
+.hero-facts { margin: var(--space-3) 0 0; max-width: 560px; }
+.hero-facts p { margin: 0 0 var(--space-1); color: var(--text); font-size: 16px; line-height: 1.5; }
+.hero-facts .hero-facts-line { color: var(--muted); font-size: 14px; }
+.hero-quote-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 821px) {
+  .hero h1 { font-size: clamp(68px, 7vw, 96px); }
+}
+@media (max-width: 359px) {
+  .header-search input::placeholder { font-size: 13px; }
+}
+.panel > h2:not(#v1), .product-details h2:not(#v1), .lead-form h2:not(#v1) { margin: 0 0 var(--space-2); }
+
+/* --- Form success block (rendered by request.mjs and parts-list.mjs) ------- */
+.form-success { display: grid; gap: var(--space-2); padding: var(--space-4); border: 2px solid var(--success); background: var(--surface-light); color: var(--text); }
+.form-success > * { margin: 0; }
+.form-success-title { font-family: var(--font-heading); font-size: var(--h2-panel); font-weight: 600; line-height: 1.15; color: var(--success); }
+.form-success-number { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.form-success-steps { margin: 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); font-size: 15px; line-height: 1.5; }
+.form-success-contact { padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.form-success-contact a { color: var(--text-link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

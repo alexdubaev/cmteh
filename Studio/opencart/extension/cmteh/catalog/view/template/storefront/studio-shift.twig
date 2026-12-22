@@ -1,0 +1,25 @@
+{% autoescape 'html' %}
+{% set scenes = groups|filter(c=> c.slug in ['engine','transmission','hydraulics']) %}
+<section class="yard" data-yard aria-label="Поиск и обзор узлов">
+  <div class="yard-film">
+    <picture><source media="(max-width:640px)" srcset="{{ assets }}studio/shift-phone.webp"><img class="shot live" data-frame="all" src="{{ assets }}studio/shift.webp" fetchpriority="high" alt="Погрузчик, трактор и экскаватор на ночной площадке"></picture>
+    <span class="yard-distance" aria-hidden="true"></span>
+    <canvas aria-hidden="true"></canvas>
+    {% for cat in scenes %}<picture><source media="(max-width:640px)" srcset="{{ assets }}studio/{{ cat.slug }}-phone.webp"><img class="shot" data-frame="{{ cat.slug }}" src="{{ assets }}loader/{{ cat.slug }}.webp" alt="" fetchpriority="low"></picture>{% endfor %}
+  </div>
+  <div class="shell yard-content">
+    <div class="yard-copy">
+      <h1>Запчасти<br><span>для спецтехники</span></h1>
+      <p class="yard-delivery">Поставка по России</p>
+      {% include templates ~ 'studio-find.twig' %}
+    </div>
+    {% if scenes %}<a class="yard-jump" href="/catalog" data-jump>Открыть каталог <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="21" height="21"><path d="M5 19 19 5M5 5h14v14"/></svg></span></a>{% endif %}
+    <div class="yard-track" aria-label="Обзор техники и узлов">
+      {% for cat in [{slug:'all', title:'Вся техника'}]|merge(scenes) %}
+      <button type="button" data-shot="{{ cat.slug }}" data-path="{{ cat.slug=='all' ? '/catalog' : '/category/' ~ cat.slug|url_encode }}" aria-pressed="{{ loop.first?'true':'false' }}">{{ cat.title }}</button>
+      {% endfor %}
+      <button type="button" class="st-play" data-weather aria-pressed="false" aria-label="Анимация площадки"></button>
+    </div>
+  </div>
+</section>
+{% endautoescape %}

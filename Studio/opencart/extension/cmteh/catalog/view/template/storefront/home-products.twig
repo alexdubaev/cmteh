@@ -1,0 +1,27 @@
+{% autoescape 'html' %}
+{% import templates ~ 'ui.twig' as ui %}
+{% if model.products|default([]) %}
+{% set makers=brands|filter(b=>model.by_brand[b.slug]|default([])|length>0) %}
+<section class="section shell home-products" id="selection">
+ <div class="section-heading">
+  {% if home.products_title|default('') %}<h2>{{ home.products_title }}</h2>{% endif %}
+  {% if home.products_link_text|default('') %}<a href="/catalog">{{ home.products_link_text }}{% if studio != 'axis' %} →{% endif %}</a>{% endif %}
+ </div>
+ {% if makers %}<div class="maker-tabs" aria-label="Запчасти по брендам">
+  <a aria-current="true" href="/catalog" data-maker-tab="all">Все бренды <span>{{ model.total }}</span></a>
+  {% for b in makers %}<a href="/brand/{{ b.slug|url_encode }}" data-maker-tab="{{ b.slug }}">{{ b.name }} <span>{{ b.matches }}</span></a>{% endfor %}
+ </div>{% endif %}
+ {% for b in [{slug:'all'}]|merge(makers) %}
+ {% set all=loop.first %}
+ <div data-preview="{{ b.slug }}"{% if not all %} hidden{% endif %}>
+  {% if studio in ['axis','shift'] %}
+    {% include templates ~ 'studio-cards.twig' with {rows: (all ? model.products : model.by_brand[b.slug])|slice(0,6)} %}
+  {% else %}
+  <div class="product-grid home-product-grid preview-stock">{% for product in (all ? model.products : model.by_brand[b.slug])|slice(0,6) %}{{ ui.card(product) }}{% endfor %}</div>
+  {% endif %}
+  {% if not all %}<a class="v-more" href="/brand/{{ b.slug|url_encode }}">Все запчасти {{ b.name }}{% if studio != 'axis' %} →{% endif %}</a>{% endif %}
+ </div>
+ {% endfor %}
+</section>
+{% endif %}
+{% endautoescape %}

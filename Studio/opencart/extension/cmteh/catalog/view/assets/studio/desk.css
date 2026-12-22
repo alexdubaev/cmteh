@@ -1,0 +1,48 @@
+/* Purchasing desk. */
+body.studio.desk{--outline:0px;--spot:#171919;--on:#fff;--paper:#f5f4ed;--edge:#cdcfc7;--yellow:#ffcf0a;--heading:clamp(34px,2.7vw,54px);background:var(--paper)}
+.studio.desk .site-header:has(.header-inner .main-nav){background:var(--paper);border-color:#b4b6af}
+.studio.desk .header-inner .request-link{background:#1b1b19;color:white;border:0}
+.desk .request-icon{filter:invert(1)}
+.dispatch{display:grid;grid-template-columns:1.9fr minmax(432px,1fr);margin:clamp(20px,1.8vw,40px) auto 0;align-items:stretch}
+.dispatch .gazette{position:relative;isolation:isolate;min-width:0;background:#ffd02a;min-height:clamp(500px,30.5vw,660px);padding:clamp(26px,2.6vw,58px);display:flex;flex-direction:column}
+.studio .gazette .st-overline{font-size:clamp(11px,.73vw,15px);letter-spacing:.11em;gap:12px}
+.gazette .st-overline i{width:24px;height:1px}
+.gazette .st-overline span{font-weight:850}
+.gazette img{position:absolute;width:69%;height:auto;max-height:73%;object-fit:contain;object-position:bottom right;right:1%;bottom:24%;mix-blend-mode:multiply;z-index:-1}
+.studio .gazette h1{font-size:clamp(53px,4.35vw,94px);line-height:.95;letter-spacing:-.068em;font-weight:840;position:relative}
+.gazette h1 span{display:inline-block;transform:skewX(-11deg)}
+.desk-find{margin-top:auto;padding-top:100px}
+.studio .gazette .st-find{box-shadow:0 6px 0 #14171416;height:clamp(60px,4.2vw,86px)}
+.studio .gazette .st-find>select{border-left:1px solid #d5d5d5;max-width:28%;padding:0 23px 0 16px;margin:6px 14px 6px 0;background-color:white;color:var(--ink);height:auto;appearance:auto}
+.tender{background:white;border:1px solid #262724;min-width:0;padding:clamp(22px,2.08vw,44px);color:#171818;position:relative}
+.tender-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:clamp(18px,1.5vw,28px)}
+.studio #main-content .tender-title h2{color:inherit;font:740 clamp(28px,2vw,48px)/1 var(--font);letter-spacing:-.047em;text-transform:none;margin:0}
+.tender-title a{font-size:28px;display:grid;place-items:center;width:40px;height:40px;background:var(--paper);color:#151811}
+.tender-title a:hover{background:var(--yellow)}
+.tender :is(.parts-list-page,.parts-list-layout,.list-source,.quote-disclosure,.list-check-action){padding:0;margin:0;display:block;width:100%;max-width:none;min-width:0;border:0;border-radius:0;background:none;box-shadow:none}
+.studio .tender .list-mode{display:flex;align-items:center;gap:0;min-width:0;border:0;margin:0 0 18px;padding:0}
+.tender .list-mode legend,.tender [data-source-text]>label,.tender .list-mode input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.studio .tender .list-mode label{margin:0;flex:1;min-width:0;cursor:pointer;min-height:44px;background:white;font:550 15px var(--font);display:flex;justify-content:center;align-items:center;color:#696c68;border:0;border-bottom:2px solid #d7d9d4;padding:8px 0}
+.studio .tender .list-mode label:has(input:checked){color:var(--ink);border-color:#171817}
+.tender .list-mode label:focus-within{outline:2px solid #1b5bde}
+.studio .tender #parts-list-text{display:block;width:100%;margin:0;padding:13px 15px;border:1px solid #c5c7be;border-radius:0;min-height:96px;height:clamp(96px,6.6vw,148px);resize:vertical;font:500 16px/1.65 Consolas,monospace;background:repeating-linear-gradient(#fafbf8 0 26px,#e6e9e1 26px 27px) 0 12px;color:#121212}
+.tender [data-source-file]{display:grid;gap:10px;overflow-wrap:anywhere}
+.tender #parts-list-file{max-width:100%;padding:15px 8px;border:1px dashed #64655e}
+.studio .tender .form-hint{margin:9px 0 0;font:400 clamp(12px,.72vw,14px)/1.4 var(--font);color:#5d645e}
+.studio .tender .list-actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0}
+.studio .tender .list-actions .button{flex:1 0 auto;min-height:51px;height:auto;min-width:0;margin:0;border:1px solid #1d211c;background:white;color:#1c1e19;font:600 clamp(14px,.89vw,18px)/1.2 var(--font);padding:12px}
+.studio .tender .list-actions button.button{background:#191b18;color:#fff}
+.studio .tender .list-actions .button:hover{background:var(--yellow);border-color:var(--yellow);color:#161616}
+.studio .tender .quote-disclosure summary{display:block;font:550 14px/1.5 var(--font);padding:16px 0 0;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.studio .tender .quote-form{margin:16px 0 0;padding:0;gap:12px}
+.dispatch:has(.list-results:not([hidden]),.quote-disclosure[open]){align-items:start}
+.dispatch:has(.list-results:not([hidden]),.quote-disclosure[open]) .tender{grid-column:1/-1;display:grid;grid-template-columns:minmax(295px,32%) 1fr;gap:16px 3%}
+.dispatch:has(.list-results:not([hidden]),.quote-disclosure[open]) .gazette{grid-column:1/-1;min-height:0;padding-block:22px}
+.dispatch:has(.list-results:not([hidden]),.quote-disclosure[open]) .gazette :is(.st-overline,img){display:none}
+.dispatch:has(.list-results:not([hidden]),.quote-disclosure[open]) .gazette h1{font-size:32px}
+.dispatch:has(.list-results:not([hidden]),.quote-disclosure[open]) .gazette br{display:none}
+.dispatch:has(.list-results:not([hidden]),.quote-disclosure[open]) .desk-find{padding-top:18px}
+.tender:has(.list-results:not([hidden]),.quote-disclosure[open]) :is(.parts-list-page,.parts-list-layout){display:contents}
+.tender .tender-title{grid-column:1/-1}
+.tender .list-results,.tender .quote-disclosure[open]{min-width:0;grid-column:2;max-width:100%}
+.tender:has(.list-results:not([hidden])) .quote-disclosure:not([open]){grid-column:1}

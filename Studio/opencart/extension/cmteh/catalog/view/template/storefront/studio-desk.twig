@@ -1,0 +1,15 @@
+{% autoescape 'html' %}
+<div class="dispatch shell">
+  <section class="gazette">
+    <div class="st-overline"><span>СМ ТЕХНО</span><i></i> Отдел снабжения</div>
+    <h1>Запчасти для <br>спецтехники<span>.</span></h1>
+    <a class="desk-total" href="/catalog"><b>Весь каталог ↗</b><span>Товаров {{ model.total }} · Брендов {{ model.brands|length }}</span></a>
+    <img src="{{ assets }}studio/grader.webp" fetchpriority="high" alt="Автогрейдер" width="1774" height="887">
+    <div class="desk-find">{% include templates ~ 'studio-find.twig' %}</div>
+  </section>
+  <section class="tender" aria-labelledby="tender-title">
+    <div class="tender-title"><h2 id="tender-title">Заявка списком</h2><a href="/parts-list" aria-label="Открыть список на отдельной странице" title="Открыть на отдельной странице">↗</a></div>
+    {% include templates ~ 'parts-list.twig' with {embedded:true} %}
+  </section>
+</div>
+{% endautoescape %}

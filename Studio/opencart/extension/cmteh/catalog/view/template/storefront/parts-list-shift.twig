@@ -1,0 +1,53 @@
+{% autoescape 'html' %}
+{% import templates ~ 'shift-parts.twig' as part %}
+<div class="item info list" data-list>
+<section class="info-night">{{ part.scene('list', assets) }}<div class="shell">
+  {{ part.path([], 'Список запчастей') }}
+  <div class="list-intro">
+    <h1>{{ model.landing.h1|default('') ?: 'Проценить список' }}</h1>
+    <p>{{ model.landing.intro|default('')|striptags|trim ?: 'Вставьте строки из Excel или загрузите файл. Детали, которых нет в каталоге, подберёт менеджер.' }}</p>
+    <div class="list-acts"><button class="item-btn main" type="button" data-open-entry disabled>{{ part.icon('table') }}Вставить из Excel</button><button class="item-btn" type="button" data-pick-file disabled>{{ part.icon('upload') }}Загрузить файл</button></div>
+  </div>
+</div></section>
+<div class="shell list-work">
+  <section class="list-main" aria-label="Список запчастей">
+    <input class="item-hidden" id="list-file" type="file" tabindex="-1" aria-label="Файл списка" accept=".xlsx,.csv,.txt,.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif">
+    <p class="list-alert" data-alert role="alert" tabindex="-1" hidden></p>
+    <div class="list-entry" data-entry>
+      <label for="list-text"><b>Вставьте артикулы и количество</b><span>Скопируйте колонки из Excel или напишите каждую деталь с новой строки</span></label>
+      <textarea id="list-text" rows="8" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="1F-2771  2&#10;DZ100212  6&#10;177-6738  4" disabled></textarea>
+      <div class="list-entry-acts"><button class="item-btn main" type="button" data-check disabled>Проверить список</button><button class="info-link" type="button" data-close-entry hidden>Закрыть</button><p>До 1000 строк. Файл XLSX, CSV или TXT можно перетащить сюда. PDF и фото до 5 МБ отправим менеджеру как есть. <a href="{{ assets }}parts-request-template.csv.txt" download="parts-request-template.csv">Шаблон CSV</a></p></div>
+      <noscript><p>Для проверки списка нужен JavaScript. Отправьте список нам: {{ [site.phone|default(''), site.email|default('')]|filter(v => v)|join(', ') }}.</p></noscript>
+    </div>
+    <div class="list-file" data-file-bar hidden></div>
+    <p class="list-raw" data-raw hidden></p>
+    <div data-ready hidden>
+      <details class="list-notes" data-notes hidden><summary></summary><ul></ul></details>
+      <div class="list-tabs" role="group" aria-label="Показать строки" data-tabs></div>
+      <a class="info-link list-jump" href="#list-quote">Перейти к заявке</a>
+      <table class="list-table"><thead><tr><th>№</th><th>Артикул</th><th>Деталь</th><th>Результат</th><th>Количество</th><th><span class="item-hidden">Удалить</span></th></tr></thead><tbody></tbody></table>
+      <button class="item-btn list-more" type="button" data-more hidden></button>
+      <div class="list-under"><button class="item-btn small" type="button" data-new>Добавить строку</button><button class="info-link" type="button" data-save>Скачать список</button><p>До 1000 строк за одну проверку</p></div>
+    </div>
+  </section>
+  <form class="list-send" id="list-quote" method="post" novalidate data-quote>
+    <h2>Заявка</h2>
+    <dl class="list-sum" data-sum hidden></dl>
+    <div class="list-fields">
+      <label class="wide">Компания или ИНН<input name="company" autocomplete="organization" maxlength="160" placeholder="ООО «Пример»"></label>
+      <label class="wide">Контактное лицо *<input name="name" autocomplete="name" required maxlength="100" placeholder="Имя" aria-describedby="list-name-error"><span class="field-error" id="list-name-error" hidden></span></label>
+      <label>Телефон *<input name="phone" type="tel" autocomplete="tel" required maxlength="40" placeholder="+7 …" aria-describedby="list-phone-error"><span class="field-error" id="list-phone-error" hidden></span></label>
+      <label>Город<input name="city" autocomplete="address-level2" maxlength="100" placeholder="Город"></label>
+      <label class="wide">Email для предложения<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="mail@company.ru" aria-describedby="list-email-error"><span class="field-error" id="list-email-error" hidden></span></label>
+      <label class="wide">Техника и комментарий<textarea name="message" rows="3" maxlength="2600" placeholder="Модель, серийный номер, сроки"></textarea></label>
+    </div>
+    <div class="list-agree"><input id="list-consent" name="consent" type="checkbox" value="1" required aria-describedby="list-consent-error"><label for="list-consent">Согласен на обработку персональных данных в соответствии с <a href="/privacy" target="_blank" rel="noopener">политикой конфиденциальности</a> *</label><span class="field-error" id="list-consent-error" hidden></span></div>
+    <p class="list-alert" data-quote-alert role="alert" tabindex="-1" hidden></p>
+    <button class="item-btn main" type="submit" disabled>Получить расценку</button>
+    <button class="item-btn" type="button" data-all hidden></button>
+    <p class="list-hint" data-sends></p>
+    <p class="list-hint">Заявка не обязывает к покупке. Цену, наличие и срок подтвердит менеджер.</p>
+  </form>
+</div>
+</div>
+{% endautoescape %}
