@@ -82,7 +82,7 @@
   {% endif %}
   <script type="module" src="{{ assets }}studio/site.js?v=14"></script>
   <script type="module" src="{{ assets }}studio/shift-menu.mjs?v=3"></script>
-  {% if page == 'product' %}<script type="module" src="{{ assets }}studio/shift-product.mjs?v=3"></script>{% elseif page == 'parts-list' %}<script type="module" src="{{ assets }}studio/shift-list.mjs?v=1"></script>{% elseif night %}<script type="module" src="{{ assets }}studio/shift-info.mjs?v=1"></script>{% endif %}
+  {% if page == 'product' %}<script type="module" src="{{ assets }}studio/shift-product.mjs?v=3"></script>{% elseif page == 'parts-list' %}<script type="module" src="{{ assets }}studio/shift-list.mjs?v=2"></script>{% elseif night %}<script type="module" src="{{ assets }}studio/shift-info.mjs?v=1"></script>{% endif %}
 </head>
 <body class="evolution{% if page == 'home' %} studio {{ studio }}{% endif %}" data-screen="{{ page }}"{{ night ? ' data-night' }}>
   <a class="skip-link" href="#main-content" tabindex="0">К основному содержимому</a>

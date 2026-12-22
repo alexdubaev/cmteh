@@ -118,6 +118,19 @@ final class LeadOutbox
         return $total;
     }
 
+    /** Failed client acknowledgements across both request types. */
+    public function failedAcknowledgementCount(): int
+    {
+        $total = 0;
+        foreach (['cmteh_lead_ack', 'cmteh_quote_ack'] as $suffix) {
+            if ($this->exists($this->prefix . $suffix)) {
+                $total += (int) $this->pdo->query("SELECT COUNT(*) FROM {$this->prefix}{$suffix} WHERE status = 'failed'")->fetchColumn();
+            }
+        }
+
+        return $total;
+    }
+
     /** Returns failed lead letters and acknowledgements to the queue after the mail settings were fixed. */
     public function requeueFailed(): int
     {
