@@ -3,3 +3,4 @@ __pycache__/
 # Записи экрана для preview/index.html хранятся только локально: 49 МБ.
 preview/*.mp4
 .autopilot/serve.*
+.seo-cache/
