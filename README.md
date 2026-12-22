@@ -2,6 +2,10 @@
 
 Responsive Next.js storefront for [Universal Commerce CMS](https://github.com/alexdubaev/Universal-Commerce-CMS). Extracted from its [storefront tree](https://github.com/alexdubaev/Universal-Commerce-CMS/tree/a54d54aade9a23dee6e5eb0b930dd45ff3344e1d/storefront).
 
+## СМ ТЕХНО
+
+**V5 — Ночная смена** — локальный прототип Studio с ключом `shift`. В него входят главная, каталог и внутренние страницы. Исходники V5 хранятся отдельно от этого репозитория. На тестовом хостинге работает V2. [Обозначения версий и границы работы](AGENTS.md#v1-v2-and-v5--owner-agreed-version-names).
+
 ## Implemented
 
 - one responsive desktop/mobile codebase;
