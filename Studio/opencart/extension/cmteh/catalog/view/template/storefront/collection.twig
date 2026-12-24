@@ -6,7 +6,7 @@
 {% set facets=isBrand ? categories : brands %}
 {% set readable=facets|filter(x=>x.matches is not defined or x.matches>0) %}
 <div class="shell page-shell collection-page v-collection">
- <div class="breadcrumbs"><a href="/">Главная</a><span>/</span><a href="/catalog">Каталог</a>{% if isBrand %}<span>/</span><a href="/brands">Бренды</a>{% endif %}<span>/</span><span>{{ label }}</span></div>
+ <div class="breadcrumbs">{% if studio == 'shift' %}{{ ui.trail(model.trail) }}{% else %}<a href="/">Главная</a><span>/</span><a href="/catalog">Каталог</a>{% if isBrand %}<span>/</span><a href="/brands">Бренды</a>{% endif %}<span>/</span><span>{{ label }}</span>{% endif %}</div>
  <div class="v-intro">
   <div><h1>{% if isBrand %}Запчасти {{ label }}{% else %}{{ current.h1|default(label) }}{% endif %}</h1>
    {% set intro=current.intro|default('') ?: current.description|default('') %}
@@ -15,8 +15,8 @@
   {% if isBrand %}{% include templates ~ 'v3-mark.twig' with {brand:current} %}{% elseif current.image_url|default('') %}<img class="v-mark" src="{{ current.image_url }}" alt="">{% endif %}
  </div>
  {% if not isBrand %}
- {% set children=categories|filter(x=>x.parent_slug|default('')==current.slug) %}
- {% if children %}<nav class="v-other" aria-label="Подкатегории">{% for child in children %}<a href="/category/{{ child.slug|url_encode }}">{{ child.title }} →</a>{% endfor %}</nav>{% endif %}
+ {% set children=studio == "shift" ? model.facet_categories : categories|filter(x=>x.parent_slug|default('')==current.slug) %}
+ {% if children %}{% if studio == "shift" %}<details><summary>Подкатегории</summary>{% endif %}<nav class="v-other" aria-label="Подкатегории">{% for child in children %}<a href="/category/{{ child.slug|url_encode }}">{{ child.title }} →</a>{% endfor %}</nav>{% if studio == "shift" %}</details>{% endif %}{% endif %}
  {% endif %}
  {% if not isBrand or model.products|default([]) %}
  <div class="v-facet">

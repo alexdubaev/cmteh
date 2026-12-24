@@ -243,8 +243,6 @@ final class StorefrontPages
                     $record['description'] = $meta['description'];
                 }
                 $graphs[] = $this->seo->collection($record, $model['products'], $page, $meta['canonical']);
-                $parent = $page === 'brand' ? ['Бренды', $this->seo->url('/brands')] : $catalogCrumb;
-                $graphs[] = $this->seo->breadcrumbs([$homeCrumb, $parent, [$name, $meta['canonical']]]);
                 break;
             case 'product':
                 $record = StorefrontCopy::product($record);
@@ -284,15 +282,6 @@ final class StorefrontPages
                 }
                 $productName = trim($record['sku'] . ' ' . $model['product_label']);
                 $graphs[] = $this->seo->product($record, $productName, $meta['canonical'], $meta['image']);
-                $crumbs = [$homeCrumb, $catalogCrumb];
-                if (!empty($record['category']['slug'])) {
-                    $crumbs[] = [$record['category']['title'], $this->seo->url('/category/' . $record['category']['slug'])];
-                }
-                if (!empty($record['brand_slug']) && !empty($record['brand'])) {
-                    $crumbs[] = [$record['brand'], $this->seo->url('/brand/' . $record['brand_slug'])];
-                }
-                $crumbs[] = [$record['sku'], $meta['canonical']];
-                $graphs[] = $this->seo->breadcrumbs($crumbs);
                 break;
             case 'articles':
                 $articlePage = $this->catalog->content('articles', null, $params['page']);
@@ -349,7 +338,7 @@ final class StorefrontPages
         }
         if (in_array($page, ['page', 'brands', 'articles', 'catalog', 'request', 'parts-list'], true)) {
             $label = $page === 'parts-list' ? 'Список запчастей' : (($record['title'] ?? '') ?: $meta['title']);
-            $graphs[] = $this->seo->breadcrumbs([$homeCrumb, [$label, $meta['canonical']]]);
+            if ($page !== 'catalog') $graphs[] = $this->seo->breadcrumbs([$homeCrumb, [$label, $meta['canonical']]]);
             if ($meta['description'] === '') {
                 $meta['description'] = StorefrontSeo::clip($label . '. ' . StorefrontSeo::blockText($record['content'] ?? ''));
             }
@@ -362,6 +351,13 @@ final class StorefrontPages
             }
         }
         $meta['description'] = StorefrontSeo::text($meta['description']);
+        if (in_array($page, ['brand', 'category', 'catalog', 'product'], true)) {
+            $this->navigationTrail($model, $page, $params, $record, $path);
+            $origin = rtrim($this->seo->url('/'), '/');
+            $graphs[] = $this->seo->breadcrumbs(array_map(
+                static fn($link) => [$link[0], $origin . $link[1]], $model['trail']
+            ));
+        }
         $jsonLd = [];
         foreach (array_filter($graphs) as $graph) {
             $jsonLd[] = json_encode($graph, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
@@ -372,6 +368,52 @@ final class StorefrontPages
     }
 
     /** Qualify homonymous nodes by their nearest distinct branch, preserving the CMS label and slug. */
+    private function navigationTrail(array &$model, string $page, array $params, array $record, string $path): void
+    {
+        $trail = [['Главная', '/'], ['Каталог', '/catalog']];
+        $brand = match ($page) {
+            'brand' => $record['slug'],
+            'catalog' => $params['brand'] ?? '',
+            'product' => $record['brand_slug'] ?? '',
+            default => '',
+        };
+        $selected = match ($page) {
+            'category' => $record['slug'],
+            'catalog' => $params['category'] ?? '',
+            'product' => $record['category']['slug'] ?? '',
+            default => '',
+        };
+        if ($brand !== '' && ($entry = $this->find($model['brands'], $brand))) {
+            $trail[] = [$entry['name'], '/brand/' . rawurlencode($brand)];
+        }
+        $index = array_column($model['categories'], null, 'slug');
+        $branch = $seen = [];
+        for ($key = $selected; isset($index[$key]) && !isset($seen[$key]); $key = $index[$key]['parent_slug'] ?? '') {
+            $seen[$key] = true;
+            $title = $index[$key]['title'];
+            if (self::partHeading($title) && !($page === 'category' && $key === $selected)) continue;
+            $url = $brand === '' ? '/category/' . rawurlencode($key)
+                : '/catalog?' . http_build_query(['brand' => $brand, 'category' => $key]);
+            $branch[] = [$title, $url];
+        }
+        $model['trail'] = array_merge($trail, array_reverse($branch));
+        if ($page === 'product') $model['trail'][] = [$record['sku'], StorefrontSeo::encodePath($path)];
+        $model['facet_categories'] = [];
+        foreach ($index as $key => $unit) {
+            $counts = $model['menu_totals']['category'][$key] ?? [];
+            $count = $brand === '' ? array_sum($counts) : ($counts[$brand] ?? 0);
+            if (($page === 'catalog' && $key === $selected) ||
+                (($unit['parent_slug'] ?? '') === $selected && $count && !self::partHeading($unit['title']))) {
+                $model['facet_categories'][] = $unit;
+            }
+        }
+    }
+
+    private static function partHeading(string $title): bool
+    {
+        return (bool) preg_match('~^[A-Z0-9]{1,6}-[0-9]{3,}:~i', trim($title));
+    }
+
     private static function categoryCopy(array $record, array $categories, array $products): array
     {
         $bySlug = array_column($categories, null, 'slug');
