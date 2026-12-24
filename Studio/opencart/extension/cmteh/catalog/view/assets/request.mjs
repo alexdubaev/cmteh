@@ -214,7 +214,10 @@ function setupCart(cart) {
         body.append(element("span", entry?.product?.title || item.title));
       }
       if (item.warehouseSelection) {
-        body.append(element("strong", "Склад: " + item.warehouseName + (item.warehouseCity ? ", " + item.warehouseCity : "")), element("span", "Срок поставки: " + (item.deliveryTerm || "по запросу")));
+        const place = [...new Set([item.warehouseName, item.warehouseCity].filter(Boolean))].join(", ");
+        const confirmed = entry?.offer?.availability_status === "in_stock" && entry.offer.offer_version === item.offerVersion;
+        body.append(element("strong", confirmed && place === "Санкт-Петербург" ? "В наличии в Санкт-Петербурге" : "Склад: " + place));
+        if (item.deliveryTerm) body.append(element("span", "Срок поставки: " + item.deliveryTerm));
         if (item.selectionInvalid || (entry && !entry.failed && !entry.offer)) {
           body.append(element("span", "Предложение недоступно. Выберите склад заново в каталоге или удалите строку.", "cart-selection-warning"));
         } else if (entry?.offer && entry.offer.offer_version !== item.offerVersion) {

@@ -271,6 +271,7 @@
 
 .product-detail .item-path button { display:none }
 @media(max-width:900px) {
+ .product-detail .item-path { min-height:44px }
  .product-detail .item-path:has(button) { padding:2px 0; gap:0 10px }
  .product-detail .item-path button { display:block; flex:none; width:44px; height:40px; padding:0; border:0; border-radius:12px; color:white; background:#24272a; cursor:pointer }
  .product-detail .item-path:has(button):not(.show-path) a:not(:last-of-type),
