@@ -92,9 +92,11 @@ final class StorefrontPages
             default => StorefrontCopy::page(substr($path, 1), $record),
         };
         $params = $this->params($rawParams);
+        $take = in_array($rawParams['take'] ?? '', ['25','50','100'], true) ? (int)$rawParams['take'] : 0;
+        if ($page === 'catalog' && $take) $params['take'] = $take;
         $searchResults = null;
         if ($page === 'catalog' && $openSingleResult && ($params['q'] ?? '') !== '') {
-            $searchResults = $this->catalog->products($params + ['limit' => 12]);
+            $searchResults = $this->catalog->products($params + ['limit' => $take ?: 12]);
             if ($searchResults['total'] === 1 && !$searchResults['partial'] && count($searchResults['products']) === 1) {
                 $productPath = '/product/' . $searchResults['products'][0]['slug'];
                 $productView = $this->view($productPath, []);
@@ -175,7 +177,15 @@ final class StorefrontPages
                 $categoryLimit = (int) ($home['categories_limit'] ?? 8);
                 if ($categoryLimit > 0) $model['home_categories'] = array_slice($model['home_categories'], 0, $categoryLimit);
                 $model['home_blocks'] = $this->homeBlocks($home['home_blocks'] ?? []);
-                $model += $this->catalog->products(['limit' => 6]);
+                $maker = $rawParams['maker'] ?? '';
+                $maker = is_string($maker) && isset($model['by_brand'][$maker]) ? $maker : 'all';
+                $model['selected_maker'] = $maker;
+                $model['take'] = $take;
+                $model += $this->catalog->products(['limit' => $maker === 'all' ? ($take ?: 6) : 6]);
+                if ($take && $maker !== 'all') {
+                    $listing = $this->catalog->products(['brand' => $maker, 'limit' => $take]);
+                    $model['by_brand'][$maker] = array_map(StorefrontCopy::product(...), $listing['products']);
+                }
                 $model['products'] = array_map(StorefrontCopy::product(...), $model['products']);
                 foreach (['about', 'payment', 'delivery'] as $slug) {
                     $info = $this->catalog->content('page', $slug);
@@ -189,7 +199,7 @@ final class StorefrontPages
                 $meta['image'] ??= $home['hero_image_url'] ? (str_starts_with($home['hero_image_url'], '/') ? $this->seo->url($home['hero_image_url']) : $home['hero_image_url']) : null;
                 break;
             case 'catalog':
-                $model += $searchResults ?? $this->catalog->products($params + ['limit' => 12]);
+                $model += $searchResults ?? $this->catalog->products($params + ['limit' => $take ?: 12]);
                 if ($this->filtered($rawParams)) {
                     $meta['robots'] = 'noindex,follow';
                 } elseif (!$this->paginate($path, $params['page'], $model, $meta)) {
@@ -204,7 +214,7 @@ final class StorefrontPages
             case 'brand':
             case 'category':
                 $model += $this->catalog->products([
-                    $page => $record['slug'], 'page' => $params['page'], 'limit' => $page === 'brand' ? 12 : 24,
+                    $page => $record['slug'], 'page' => $params['page'], 'limit' => $page === 'brand' ? ($take ?: 12) : 24,
                 ]);
                 if ($page === 'category') {
                     $record = self::categoryCopy($record, $model['categories'], $model['products']);
@@ -326,6 +336,14 @@ final class StorefrontPages
                 break;
         }
 
+        // Alternate grid sizes and shelf views are navigation preferences.
+        if (($take && in_array($page, ['home','brand','catalog'], true))
+            || ($page === 'home' && isset($rawParams['maker']))) {
+            $meta['robots'] = 'noindex,follow';
+            if ($params['page'] > 1 && $page !== 'home' && !$this->filtered($rawParams)) {
+                $meta['canonical'] = $this->seo->url($path) . '?page=' . $params['page'] . '&take=' . $take;
+            }
+        }
         if ($page === 'catalog' && !$this->filtered($rawParams)) {
             $graphs[] = $this->seo->collection($record, $model['products'], $page, $meta['canonical']);
         }

@@ -11,13 +11,14 @@
   {{ part.path([{url: '/brands', title: 'Бренды'}], current.name) }}
   <div class="info-head{{ logo ? '' : ' wide' }}"><div class="info-say"><h1>Запчасти {{ current.name }}</h1>{% if intro %}<p>{{ intro }}</p>{% endif %}</div>{% if logo %}<div class="info-plate">{{ logo|raw }}</div>{% endif %}</div>
 </div></section>
-<section class="info-part"><div class="shell"><h2 class="item-hidden">Детали {{ current.name }}</h2>
+<section class="info-part" id="brand-items"><div class="shell"><h2 class="item-hidden">Детали {{ current.name }}</h2>
   {% if model.products|default([]) %}
   <nav class="info-units" aria-label="Узлы"><a href="{{ model.collection_path }}" aria-current="page">Все узлы<b>{{ model.total|default(0) }}</b></a>
     {% for unit in categories|filter(unit => unit.matches is not defined or unit.matches > 0) %}<a href="{{ ui.catalogHref({}, {brand: current.slug, category: unit.slug}) }}">{{ unit.title }}{% if unit.matches is defined %}<b>{{ unit.matches }}</b>{% endif %}</a>{% endfor %}
     <a class="info-all" href="{{ ui.catalogHref({}, {brand: current.slug}) }}">Фильтры и сортировка{{ part.icon('next') }}</a></nav>
+    <div class="stock-size">На странице {% for n in [12,25,50,100] %}<a aria-current="{{ model.limit == n ? 'true':'false' }}" href="{{ model.collection_path }}{{ n == 12 ? '' : '?take=' ~ n }}#brand-items">{{ n }}</a>{% endfor %}</div>
     {{ goods.table(model.products|map(product => {product: product, kinds: []}), {}, assets) }}
-    {{ part.pager(model.collection_path, model.page, pages) }}
+    {{ part.pager(model.collection_path, model.page, pages, model.limit) }}
   {% else %}<div class="info-rest"><div><b>Подбор запчастей {{ current.name }}</b><p>Пришлите артикулы или фото детали. Мы проверим, можно ли её заказать и сколько будет стоить поставка.</p></div><a class="item-btn" href="/parts-list">Отправить список или фото</a></div>{% endif %}
   {% if site.brand_business_text|default('') %}<p class="info-after">{{ site.brand_business_text }}</p>{% endif %}
 </div></section>

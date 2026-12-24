@@ -68,7 +68,7 @@
                 data-offer-id="{{ offer.offer_id }}" data-offer-version="{{ offer.offer_version }}" data-warehouse-code="{{ offer.warehouse.code }}" data-warehouse-name="{{ offer.warehouse.name }}"
                 data-warehouse-city="{{ offer.warehouse.city }}" data-delivery-term="{{ offer.delivery_term }}" data-price="{{ offer.price }}">
                 <b>{{ offer.warehouse.name }}</b><b class="cost">{{ offer.price is not null ? part.money(offer.price, '₽') : 'По запросу' }}</b>
-                <small>{{ offer.availability_status == 'in_stock' ? 'В наличии' : 'Под заказ' }}, {{ offer.delivery_term ?: 'срок по запросу' }}</small></label>
+                <small>{{ offer.availability_status == 'in_stock' ? (offer.warehouse.city == 'Санкт-Петербург' ? 'В наличии в Санкт-Петербурге' : 'В наличии') : 'Под заказ' }}, {{ offer.delivery_term ?: 'срок по запросу' }}</small></label>
             {% else %}
               <label><input type="radio" name="store" value="" checked data-price="{{ fixed ? product.price }}" data-symbol="{{ symbols[product.currency|default('')]|default(product.currency|default('')) }}">
                 <b>Наличие и срок</b><b class="cost">{{ fixed ? ui.price(product) : 'По запросу' }}</b>

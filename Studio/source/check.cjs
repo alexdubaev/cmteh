@@ -150,15 +150,12 @@ run(async b=>{
          const photo=await p.locator('.yard-film').boundingBox();
          const title=await p.locator('.yard h1').boundingBox();
          assert(title.y-photo.y>=220,'mobile hero leaves room for the loader above the headline');
-         assert(rect.width>rect.height && rect.y<844,'wide product cards start within the first screen');
-         await p.getByRole('button',{name:'Бренды',exact:true}).click();
+         assert(rect.width>rect.height,'wide product cards on mobile');
          assert(await p.locator('#brands').isVisible());
-         await p.getByRole('button',{name:'Категории',exact:true}).click();
-         assert(await p.locator('#brands').isHidden());
+         assert(await p.locator('#units').isVisible());
+         assert((await p.locator('#brands').boundingBox()).y < rect.y);
+         assert((await p.locator('#units').boundingBox()).y > rect.y);
          await p.locator('#units a[href="/category/engine"]').click({trial:true});
-         await p.locator('#units a[href="/category/engine"]').focus();
-         await p.keyboard.press('Escape');
-         assert(await p.locator('#units').isHidden());
          await p.evaluate(()=>scrollTo(0,0));
        }
        continue;
@@ -181,10 +178,24 @@ run(async b=>{
     assert(await p.locator('dialog[open]').count());
     await p.keyboard.press('Escape');
  }
- assert.equal(await p.locator('.st-unit[href*="/category/"]').count(),11);
+ assert.equal(await p.locator('#units a[href*="/category/"]').count(),11);
  assert.equal(await p.locator('.v-logos a').count(),3);
+ if(id==='shift'){
+  assert.equal(await p.locator('#brands .v-amount').count(),0);
+  await p.locator('#selection .maker-tabs a[href*="maker=john-deere"]').click();
+  await p.waitForSelector('[data-preview="john-deere"]');
+  assert.equal(await p.locator('[data-preview="john-deere"] .product-card:visible').count(),6);
+  await p.locator('#selection .stock-size a').getByText('25',{exact:true}).click();
+  await p.waitForURL(/take=25/);
+  assert.equal(await p.locator('[data-preview="john-deere"] .product-card').count(),25);
+  await p.locator('#selection .stock-links a').first().click();
+  await p.waitForURL(/john-deere#selection/);
+  await p.locator('#selection .maker-tabs a[href*="maker=all"]').click();
+  await p.waitForSelector('[data-preview="all"]');
+ }else{
  await p.locator('[data-maker-tab="john-deere"]').click(); assert.equal(await p.locator('[data-preview="john-deere"] .product-card:visible').count(),6);
  await p.locator('[data-maker-tab="all"]').click();
+ }
  if(id==='shift'||id==='axis'){
   const items=p.locator('[data-preview="all"] article.product-card');
   assert.equal(await items.count(),6);
@@ -224,7 +235,7 @@ run(async b=>{
  await p.locator('.site-header .request-link').click();await p.waitForURL('**/request');await p.getByText('1F-2771',{exact:true}).first().waitFor();
  await p.locator('a.brand').click();await p.waitForURL('**/?studio='+id);
  await p.locator('[data-maker="john-deere"]').first().click();await p.waitForURL('**/brand/john-deere');assert((await p.locator('h1').textContent()).includes('John Deere'));
- await load(p,id);await p.locator('a.st-unit[href="/category/transmission"]').click();await p.waitForURL('**/category/transmission');
+ await load(p,id);await p.locator('#units a[href="/category/transmission"]').click();await p.waitForURL('**/category/transmission');
  assert((await p.locator('h1').textContent()).includes('Трансмиссия'));
  assert.deepEqual(errors,[]);console.log(id,'PASS search > product > basket > return, tabs, brand and category');await p.close();
  }

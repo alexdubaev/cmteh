@@ -10,6 +10,40 @@
     {% set groups = populated|length > groups|length ? populated|sort((a,b) => b.amount <=> a.amount)|slice(0, groups|length) : populated %}
   {% endif %}
 {% endif %}
+{% if studio == 'shift' %}
+{% set picks = {
+ 'engine':['Двигатель','c63f6404-9a75-5587-b841-9b256bf997b2'],
+ 'hydraulics':['Гидравлика','ab01f5f3-7917-518e-abcc-e4e84f5e0dce'],
+ 'jd-transmissiya-i-mosty':['Трансмиссия','f3a216fd-85bd-5949-8712-a28d4387c39c'],
+ 'cat-filtry':['Фильтры','0626be37-67c1-5f92-94cf-1856b8c07348'],
+ 'cat-elektricheskoe-oborudovanie':['Электрика','d0864a87-a13e-5001-ba81-1a540d9bc818'],
+ 'cat-shlangi-i-trubki':['Шланги и трубки','c8241ff2-3ac9-5788-8c2e-7fe366d3f0e4'],
+ 'jd-podshipniki-i-vtulki':['Подшипники','970c468d-e3b2-5dc6-a805-c762b98ab399'],
+ 'cat-uplotnitelnye-kolca':['Уплотнения','432d1d6d-f00f-5fa3-abe8-cfb1d5e8934c'],
+ 'cat-bolty-i-vinty':['Крепёж','d99dffd3-cc40-5fe8-9895-da92f2818b8e'],
+ 'jd-naveska-i-tyagi':['Навеска и тяги','98e09195-8090-5bf2-bd69-66247840e56e']
+} %}
+{% if home.categories_mode|default('auto_roots') == 'auto_roots' and (home.categories_limit ?? 8) == 8 %}
+ {% set selected = [] %}
+ {% for slug, pick in picks %}
+  {% set found = model.categories|filter(c => c.slug == slug)|first %}
+  {% if found %}{% set selected = selected|merge([found]) %}{% endif %}
+ {% endfor %}
+ {% if selected|length == 10 %}{% set groups = selected %}{% endif %}
+{% endif %}
+{% endif %}
+{% if studio == 'shift' and selected|default([])|length == 10 %}
+<section class="shell unit-showcase" id="units">
+ <div class="section-heading"><h2>{{ home.categories_title|default('Категории запчастей') }}</h2><a href="/catalog">Весь каталог →</a></div>
+ <div class="unit-tiles">
+ {% for cat in groups %}
+  {% set pick = picks[cat.slug]|default([cat.title,cat.slug]) %}
+  {% set src = cat.image_url|default('') ?: (pick[1] in ['engine','hydraulics','transmission','filters','electrical','bearings'] ? assets ~ 'studio/unit-' ~ pick[1] ~ '.webp' : (pick[1]|length == 36 ? '/api/assets/' ~ pick[1] : '')) %}
+  <a href="/category/{{ cat.slug|url_encode }}">{% if src %}<img src="{{ src }}" loading="lazy" width="72" height="72" alt="">{% endif %}<strong>{{ pick[0] }}</strong></a>
+ {% endfor %}
+ </div>
+</section>
+{% else %}
 {% set plain = studio == 'shift' and groups|filter(cat => not cat.image_url|default('') and cat.slug not in pictures)|length > 0 %}
 {% if groups %}
 <section class="shell st-units{{ plain ? ' units-plain' }}" id="units">
@@ -39,5 +73,6 @@
   {% else %}<a class="st-unit full" href="/catalog"><small>∑</small><strong>Весь каталог</strong><span class="unit-expl">Все бренды и категории</span><span class="unit-open" aria-hidden="true">↗</span></a>{% endif %}
  </div>
 </section>
+{% endif %}
 {% endif %}
 {% endautoescape %}

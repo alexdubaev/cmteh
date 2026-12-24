@@ -9,6 +9,23 @@
     <a href="/catalog">{% if studio == 'shift' %}<span class="full-label">{{ home.products_link_text }}</span><span class="short-label">В каталог</span>{% else %}{{ home.products_link_text }}{% endif %}{% if studio != 'axis' %} →{% endif %}</a>
   {% endif %}
  </div>
+ {% if studio == 'shift' %}
+ {% set selected = model.selected_maker|default('all') %}
+ {% set take = model.take|default(0) %}
+ <div class="shelf-options">
+ <nav class="maker-tabs" aria-label="Запчасти по брендам">
+ {% for b in [{slug:'all',name:'Все бренды'}]|merge(makers) %}
+ <a href="/?maker={{ b.slug|url_encode }}{% if take %}&amp;take={{ take }}{% endif %}#selection" aria-current="{{ selected == b.slug ? 'true':'false' }}">{{ b.name }}</a>
+ {% endfor %}
+ </nav>
+ <div class="stock-size" aria-label="Количество товаров">
+ {% for n in [25,50,100] %}<a href="/?maker={{ selected|url_encode }}&amp;take={{ n }}#selection" aria-current="{{ take == n ? 'true':'false' }}">{{ n }}</a>{% endfor %}
+ </div></div>
+ {% set list = selected == 'all' ? model.products : model.by_brand[selected] %}
+ <div data-preview="{{ selected }}">{% include templates ~ 'studio-cards.twig' with {rows:list} %}</div>
+ <div class="stock-links"><a href="/?maker={{ selected|url_encode }}{% if not take %}&amp;take=100{% endif %}#selection">{{ take ? 'Свернуть' : 'Показать до 100 товаров' }}</a>
+ <a href="{{ selected == 'all' ? '/catalog' : '/brand/' ~ selected|url_encode }}">Весь ассортимент →</a></div>
+ {% else %}
  {% if makers %}<div class="maker-tabs" aria-label="Запчасти по брендам">
   <a aria-current="true" href="/catalog" data-maker-tab="all">Все бренды <span>{{ model.total }}</span></a>
   {% for b in makers %}<a href="/brand/{{ b.slug|url_encode }}" data-maker-tab="{{ b.slug }}">{{ b.name }} <span>{{ b.matches }}</span></a>{% endfor %}
@@ -24,6 +41,7 @@
   {% if not all %}<a class="v-more" href="/brand/{{ b.slug|url_encode }}">Все запчасти {{ b.name }}{% if studio != 'axis' %} →{% endif %}</a>{% endif %}
  </div>
  {% endfor %}
+{% endif %}
 </section>
 {% endif %}
 {% endautoescape %}

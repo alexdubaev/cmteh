@@ -3,7 +3,7 @@
 {% set groups = model.home_categories|default([]) %}
 {% set enabled = model.home_blocks|default([])|map(b => b.key) %}
 {% set flow = {
-  shift: ['hero','brands','categories','products','sections','order','articles'],
+  shift: ['hero','brands','products','categories','sections','order','articles'],
   axis: ['hero','brands','categories','products','order','articles','sections'],
   desk: ['hero','brands','products','categories','order','sections','articles']
 } %}
