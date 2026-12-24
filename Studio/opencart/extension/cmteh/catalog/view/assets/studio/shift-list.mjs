@@ -137,8 +137,9 @@ function start(root) {
   function drawRows() {
     const kind = kinds();
     const amount = (name) => name === 'all' ? state.rows.length : [...kind.values()].filter((value) => value === name).length;
-    $('[data-tabs]').innerHTML = [['all', 'Все строки'], ['ok', 'Найдены'], ['pick', 'Выбрать вариант'], ['dup', 'Повторы'], ['ask', 'На подбор']]
-      .filter(([name]) => name !== 'pick' || amount(name) || filter === name)
+    if (filter === 'failed' && !amount('failed')) filter = 'all';
+    $('[data-tabs]').innerHTML = [['all', 'Все строки'], ['ok', 'Найдены'], ['pick', 'Выбрать вариант'], ['dup', 'Повторы'], ['ask', 'На подбор'], ['failed', 'Не проверены']]
+      .filter(([name]) => !['pick','dup','failed'].includes(name) || amount(name) || filter === name)
       .map(([name, title]) => `<button type="button" data-tab="${name}" aria-pressed="${name === filter}">${title}<b>${amount(name)}</b></button>`).join('');
     const list = state.rows.filter((row) => filter === 'all' || kind.get(row) === filter);
     body.innerHTML = list.slice(0, shown).map((row) => rowHtml(row, kind.get(row))).join('') || '<tr class="none"><td colspan="6">Таких строк нет</td></tr>';

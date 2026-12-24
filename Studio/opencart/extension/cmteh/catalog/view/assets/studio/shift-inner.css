@@ -445,3 +445,31 @@
 .shift-inner .unit-tree details>div { padding-left:10px; margin:3px 0 6px 6px; border-left:2px solid #ffd329 }
 .shift-inner .unit-tree :is(a,summary):hover { background:#f4f4f4 }
 .shift-inner .unit-tree>:is(a,details) { border-bottom:1px solid #e8ebee }
+
+/* Keep the confirmation, retry and pending states available after the cart clears. */
+.shift-inner .request-page:has([data-cart-empty]:not([hidden])) :is(.request-title p,.list-transition),
+.shift-inner .request-page:has([data-cart-empty]:not([hidden])) .lead-form[aria-busy=false]:has([data-cart-required]:not([hidden])):has([data-lead-result][hidden]) { display:none }
+.shift-inner .request-page:has([data-cart-empty]:not([hidden])) .request-layout { grid-template-columns:minmax(0,760px) }
+.shift-inner .request-page .request-empty-actions { display:flex; flex-wrap:wrap; gap:10px }
+.shift-inner .request-page .request-empty-actions a { min-height:46px }
+.shift-inner .request-page .cart-totals { font-variant-numeric:tabular-nums }
+.shift-inner .collection-page > details > summary { cursor:pointer; padding:11px 0; min-height:44px }
+@media(max-width:760px) {
+ .shift-inner .page-shell .breadcrumbs { margin-bottom:12px; white-space:nowrap; flex-wrap:nowrap; overflow:auto; scrollbar-width:thin }
+ .shift-inner #main-content .page-shell h1 { font-size:clamp(26px,7vw,34px); line-height:1.08; overflow-wrap:anywhere }
+ .shift-inner .catalog-layout { gap:10px }
+ .shift-inner .catalog-layout .catalog-heading-row { margin:0 }
+ .shift-inner .catalog-content .catalog-toolbar { gap:6px; margin-bottom:10px }
+ .shift-inner .catalog-layout .filter-disclosure > summary { padding:10px 16px }
+ .shift-inner .collection-page .v-intro { margin:0 0 6px; padding:0; gap:10px }
+ .shift-inner .collection-page .v-intro p { margin-top:6px; font-size:15px; line-height:1.4 }
+ .shift-inner .collection-page .v-facet { flex-flow:row nowrap; gap:6px; overflow-x:auto; margin:4px 0; padding:2px 0 5px }
+ .shift-inner .collection-page .v-facet strong { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+ .shift-inner .collection-page .v-facet a { flex:none; min-height:44px }
+ .shift-inner .collection-page .v-toolbar { margin:0 0 8px; min-height:44px; gap:8px }
+ .shift-inner .collection-page .v-mode { margin:0 }
+ .shift-inner .request-page .request-title { margin-bottom:14px }
+ .shift-inner .request-page .request-title p { margin-top:8px; line-height:1.4 }
+ .shift-inner .request-page .list-transition { margin:0 0 16px }
+ .shift-inner .request-page .request-empty-actions a { flex:1 1 190px }
+}

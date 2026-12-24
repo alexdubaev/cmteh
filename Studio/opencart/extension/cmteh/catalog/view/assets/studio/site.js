@@ -35,6 +35,7 @@ if (variant === 'shift' || (!home && document.querySelector('[data-shift-style]'
     if (!(img instanceof HTMLImageElement) ||
         !img.closest('.product-art,.part-picture,.item-shot,.item-mini,.item-zoom,.item-pic,.unit-tiles,.cart-item,.cart-line')) return;
     img.style.removeProperty('clip-path');
+    img.style.removeProperty('scale');
     observers.get(img)?.disconnect();
     observers.delete(img);
     if (!ctx || !img.naturalHeight || !img.currentSrc.startsWith(location.origin + '/') ||
@@ -55,6 +56,19 @@ if (variant === 'shift' || (!home && document.querySelector('[data-shift-style]'
     let left=0,right=0;
     while(left<w/3 && dark(left)) left++;
     while(right<w/3 && dark(w-1-right)) right++;
+    // Enlarge only a centred detail surrounded by verified white space.
+    // The full-size viewer always keeps the original framing.
+    if (!left && !right && img.closest('.item-shot[data-zoom],.item-mini')) {
+      let margin = 16;
+      for (let y=0;y<32;y++) for (let x=0;x<w;x++) {
+        const i=(y*w+x)*4;
+        if (pixels[i+3] && Math.min(pixels[i],pixels[i+1],pixels[i+2]) < 245) {
+          margin=Math.min(margin,y,31-y,32*x/w,32*(w-1-x)/w);
+        }
+      }
+      if (margin>=4 && margin<16) img.style.scale=String(Math.min(2.4,14/(16-margin)));
+      return;
+    }
     if(left<3 || left>=w/3 || Math.abs(left-right)>2) return;
     const inset=100*(left+0.5)/w;
     const resize = () => {

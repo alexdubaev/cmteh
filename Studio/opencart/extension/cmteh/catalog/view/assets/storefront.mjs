@@ -56,6 +56,7 @@ async function addProduct({currentTarget: button}) {
       temporaryFeedback(button, "Корзина заполнена", "Достигнут лимит 100 позиций.");
     } else {
       temporaryFeedback(button, "В корзине ✓", article + ": добавлено в корзину");
+      return true;
     }
 }
 
@@ -231,6 +232,25 @@ function setupSearch() {
   let timer;
   let controller;
   let active = -1;
+  const night = document.body.matches(".studio.shift");
+  const actions = document.createElement("div");
+  actions.className = "search-actions";
+  if (night) {
+    showAll.before(actions);
+    const fitPanel = () => {
+      if (panel.hidden || !window.visualViewport) return;
+      const viewport = window.visualViewport;
+      const bottom = viewport.offsetTop + viewport.height;
+      const remaining = bottom - panel.getBoundingClientRect().top - 12;
+      if (remaining < 170 && document.activeElement === input && viewport.height < innerHeight * .8) {
+        window.scrollBy({top:Math.min(190 - remaining, input.getBoundingClientRect().top - viewport.offsetTop - 14), behavior:"instant"});
+      }
+      panel.style.setProperty("--search-height", Math.max(140, bottom - panel.getBoundingClientRect().top - 12) + "px");
+    };
+    window.visualViewport?.addEventListener("resize", fitPanel);
+    window.visualViewport?.addEventListener("scroll", fitPanel);
+    panel.addEventListener("search-open", fitPanel);
+  }
   let engaged = false;
   let options = [];
 
@@ -240,6 +260,7 @@ function setupSearch() {
     input.removeAttribute("aria-activedescendant");
     options = [];
     list.replaceChildren();
+    actions.replaceChildren();
     active = -1;
   }
   function go(value) {
@@ -256,11 +277,75 @@ function setupSearch() {
     }
     location.assign(query ? "/catalog?q=" + encodeURIComponent(query) : "/catalog");
   }
+  // The listbox contains links only. The optional action follows it in tab order.
+  function suggestion(option, product, code, text, unique) {
+    const offers = (product.offers || []).filter(row => row.availability_status === "in_stock");
+    const offer = offers.find(row => row.price != null) || offers[0];
+    const priced = product.inventory_managed ? offer : product.price_status === "fixed" ? product : null;
+    const price = document.createElement("b");
+    price.textContent = priced?.price != null && priced.currency
+      ? new Intl.NumberFormat("ru-RU", {maximumFractionDigits:3}).format(priced.price) + " " + (priced.currency === "RUB" ? "₽" : priced.currency)
+      : "Цена по запросу";
+    const imagePath = [product.main_image_card, product.main_image_url].find(path =>
+      typeof path === "string" && /^\/(?:image|api\/assets)\//.test(path));
+    if (imagePath || /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(product.main_image)) {
+      const photo = document.createElement("img");
+      photo.alt = "";
+      photo.width = photo.height = 52;
+      photo.src = imagePath || "/api/assets/" + product.main_image;
+      photo.addEventListener("error", () => photo.remove());
+      option.prepend(photo);
+    }
+    text.prepend(code);
+    text.append(price);
+    if (!unique || !product.id || !product.sku || articleKey(product.sku) !== articleKey(input.value)
+        || (product.inventory_managed && (!offer || offers.length > 1 || product.offers_partial))) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "В корзину";
+    Object.assign(button.dataset, {addArticle:product.sku, productId:product.id, title:product.title, brand:product.brand});
+    if (offer) Object.assign(button.dataset, {
+      offerId:offer.offer_id, offerVersion:offer.offer_version, warehouseCode:offer.warehouse.code,
+      warehouseName:offer.warehouse.name, warehouseCity:offer.warehouse.city,
+      deliveryTerm:offer.delivery_term || "", price:offer.price ?? ""
+    });
+    const status = document.createElement("span");
+    status.className = "request-announcement";
+    status.setAttribute("role", "status");
+    button.addEventListener("click", async event => {
+      remember(product.sku);
+      if (button.getAttribute("aria-disabled") === "true") return;
+      button.setAttribute("aria-disabled", "true");
+      try {
+        if (!await addProduct(event) || !button.isConnected) return;
+      } catch {
+        temporaryFeedback(button, "Не добавлено", "Не удалось обновить корзину. Попробуйте ещё раз.");
+        return;
+      } finally {
+        button.removeAttribute("aria-disabled");
+      }
+      const link = document.createElement("a");
+      link.href = "/request";
+      link.textContent = "Открыть корзину";
+      const focused = document.activeElement === button;
+      button.after(link);
+      if (focused) link.focus({preventScroll:true});
+      button.remove();
+    });
+    actions.append(button, status);
+  }
+
   function show(values, recent) {
     close();
-    if (!engaged || !values.length) return;
+    if (!engaged || (!values.length && (!night || recent))) return;
+    if (!values.length) {
+      const link = document.createElement("a");
+      link.href = "/parts-list?article=" + encodeURIComponent(input.value.trim());
+      link.textContent = "Отправить на подбор";
+      actions.append(link);
+    }
     const title = recent ? "Недавние запросы" : "Подсказки";
-    label.textContent = title;
+    label.textContent = values.length ? title : "Совпадений нет";
     list.setAttribute("aria-label", recent ? title : "Поисковые подсказки");
     for (const value of values) {
       const option = document.createElement(recent ? "button" : "a");
@@ -285,17 +370,19 @@ function setupSearch() {
         brand.textContent = value.brand;
         text.append(title, brand);
         option.append(code, text);
+        if (night) suggestion(option, value, code, text, values.length === 1);
       }
       option.id = "search-option-" + options.length;
       option.tabIndex = -1;
       option.setAttribute("role", "option");
       option.setAttribute("aria-selected", "false");
-      option.addEventListener("pointerdown", (event) => event.preventDefault());
+      option.addEventListener(night ? "mousedown" : "pointerdown", (event) => event.preventDefault());
       options.push(option);
       list.append(option);
     }
     showAll.hidden = recent;
     panel.hidden = false;
+    if (night) panel.dispatchEvent(new Event("search-open"));
     input.setAttribute("aria-expanded", "true");
   }
   function refresh() {
@@ -326,7 +413,22 @@ function setupSearch() {
   }
   input.addEventListener("focus", () => { engaged = true; refresh(); });
   input.addEventListener("input", () => { engaged = true; refresh(); });
-  input.addEventListener("blur", () => { engaged = false; refresh(); });
+  const wrap = input.closest(".search-wrap");
+  if (night) {
+    wrap.addEventListener("focusout", event => {
+      if (wrap.contains(event.relatedTarget)) return;
+      engaged = false;
+      refresh();
+    });
+    actions.addEventListener("mousedown", event => event.preventDefault());
+    panel.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      input.focus();
+      engaged = false;
+      refresh();
+    });
+  } else input.addEventListener("blur", () => { engaged = false; refresh(); });
   // On a slow connection the user can already be typing when the module loads.
   if (document.body.classList.contains("shift") && document.activeElement === input && input.value.trim()) {
     engaged = true;
@@ -352,7 +454,7 @@ function setupSearch() {
       options[active]?.click();
     }
   });
-  showAll.addEventListener("pointerdown", (event) => event.preventDefault());
+  showAll.addEventListener(night ? "mousedown" : "pointerdown", (event) => event.preventDefault());
   showAll.addEventListener("click", () => go(input.value));
   form.addEventListener("submit", (event) => { event.preventDefault(); go(input.value); });
 }

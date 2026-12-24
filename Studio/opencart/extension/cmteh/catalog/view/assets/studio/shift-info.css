@@ -386,3 +386,16 @@ body:has(.brand-sheet[open]) { overflow:hidden }
  .brand-sort select { position:absolute; inset:0; width:100%; height:100%; opacity:0 }
  .brand-sort:focus-within { box-shadow:inset 0 0 0 2px #ad8200 }
 }
+
+.shift-inner #main-content .info :is(.info-say,.info-prose,.info-body) p { max-width:68ch; overflow-wrap:anywhere }
+.shift-inner #main-content .info .info-say h1 { text-wrap:balance }
+.shift-inner #main-content .info .info-link { text-underline-offset:4px }
+@media(max-width:760px) {
+ .shift-inner #main-content .info:not(.info-brand) .info-head { padding:16px 0 24px; gap:16px }
+ .shift-inner #main-content .info:not(.info-brand) .info-head .info-say p { margin-top:10px; font-size:16px; line-height:1.45 }
+ .shift-inner #main-content .info:not(.info-brand) .info-part { padding-block:24px }
+ .shift-inner #main-content .info .info-index+.info-part .info-marks { grid-template-columns:repeat(3,minmax(0,1fr)) }
+ .shift-inner #main-content .info .info-index+.info-part .info-marks a { height:82px; padding:10px; grid-column:auto }
+ .shift-inner #main-content .info .info-index+.info-part .info-marks strong { height:36px; font-size:17px }
+ .shift-inner #main-content .info .info-index+.info-part .info-marks img { max-width:100%; max-height:34px }
+}
