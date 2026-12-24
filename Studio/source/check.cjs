@@ -201,6 +201,10 @@ run(async b=>{
   assert.equal(await items.count(),6);
   assert.equal(await items.locator('.part-picture[href^="/product/"]').count(),6);
   assert.equal(await items.locator('.part-code [data-copy]').count(),6);
+  if(id==='shift') assert(await items.evaluateAll(cards=>cards.every(card=>{
+   const title=card.querySelector('.part-link').href;
+   return card.querySelector('.part-code a')?.href===title && card.querySelector('.part-picture').href===title;
+  })));
   assert.equal(await items.locator('.part-order .card-action').count(),6);
   assert.equal(await items.evaluateAll(nodes=>new Set(nodes.map(n=>n.offsetLeft)).size),6);
  }

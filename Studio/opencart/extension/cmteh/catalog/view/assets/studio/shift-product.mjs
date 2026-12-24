@@ -2,12 +2,46 @@ import { bindQuantities } from './shift-quantity.mjs?v=1';
 
 const item = document.querySelector('.item');
 if (item) {
+  const path = item.querySelector('.item-path');
+  if (path && path.querySelectorAll('a').length > 1) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.textContent = '•••';
+    toggle.setAttribute('aria-label', 'Полный путь к товару');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.addEventListener('click', () => {
+      const open = path.classList.toggle('show-path');
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.textContent = open ? '×' : '•••';
+    });
+    path.prepend(toggle);
+  }
+  const text = item.querySelector('#part-description');
+  if (text && !text.querySelector('a,button,input,video,iframe')) {
+    const more = text.nextElementSibling;
+    function fitDescription() {
+      if (more.getAttribute('aria-expanded') === 'true') return;
+      text.classList.add('brief');
+      more.hidden = text.scrollHeight <= text.clientHeight + 1;
+      if (more.hidden) text.classList.remove('brief');
+    }
+    more.addEventListener('click', () => {
+      const expand = more.getAttribute('aria-expanded') !== 'true';
+      more.setAttribute('aria-expanded', String(expand));
+      more.textContent = expand ? 'Свернуть' : 'Читать полностью';
+      text.classList.toggle('brief', !expand);
+      if (!expand) text.scrollIntoView({block:'nearest'});
+    });
+    fitDescription();
+    document.fonts.ready.then(fitDescription);
+    window.addEventListener('resize', fitDescription);
+  }
   const order = item.querySelector('[data-order]');
   const add = order.querySelector('[data-add-article]');
 
   function updateOrder() {
     const store = order.querySelector('[name=store]:checked');
-    if (add && store.dataset.offerId) Object.assign(add.dataset, store.dataset);
+    if (add && store?.dataset.offerId) Object.assign(add.dataset, store.dataset);
   }
 
   bindQuantities(item, (input) => { if (order.contains(input)) updateOrder(); });
