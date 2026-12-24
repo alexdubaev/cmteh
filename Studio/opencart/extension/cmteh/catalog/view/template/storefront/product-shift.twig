@@ -14,10 +14,8 @@
 {% endfor %}
 {% set codes = {'oem': 'OEM-номер', 'mpn': 'Номер производителя', 'supplier': 'Номер поставщика', 'previous': 'Прежний номер', 'superseded': 'Заменённый номер'} %}
 {% set relationLabels = {'analog': 'Аналог', 'oem_cross': 'Перекрёстный OEM-номер', 'compatible': 'Совместимая позиция', 'superseded_by': 'Замена'} %}
-{% set symbols = {RUB: '₽', USD: '$', EUR: '€', CNY: 'CN¥', GBP: '£', KZT: '₸', JPY: '¥'} %}
 {% set managed = product.inventory_managed|default(false) %}
 {% set offers = managed ? product.offers|default([])|filter(o => o.availability_status == "in_stock")|merge([]) : [] %}
-{% set fixed = not managed and product.price_status|default('') == 'fixed' and product.price is not null %}
 {% set chosen = 0 %}
 {% for offer in offers|reverse %}{% if offer.price is not null %}{% set chosen = offers|length - loop.index %}{% endif %}{% endfor %}
 
@@ -33,17 +31,35 @@
     {% set specs = specs|merge([{name: item.name, value: item.value ~ (item.unit|default('') ? ' ' ~ item.unit : '')}]) %}
   {% endif %}
 {% endfor %}
-<div class="item">
+<div class="item product-detail">
   <div class="item-night">
     <div class="shell">
-      <nav class="item-path" aria-label="Путь">{% import templates ~ 'ui.twig' as crumbs %}{{ crumbs.trail(model.trail) }}</nav>
+      <nav class="item-path" aria-label="Хлебные крошки">{% import templates ~ 'ui.twig' as crumbs %}{{ crumbs.trail(model.trail) }}</nav>
+    </div>
+  </div>
+  <div class="shell">
       <div class="item-hero">
         <div class="item-id">
-          <h1><span class="item-sku{{ product.sku|length > 16 ? ' longest' : (product.sku|length > 9 ? ' long' : '') }}">{{ product.sku }}</span> {{ model.product_label|default('')|replace({'-': '‑'}) }}</h1>
+          <h1>{{ model.product_label|default('') ?: product.title }}</h1>
           <div class="item-under">
-            <strong>{{ offers and product.availability_status != 'in_stock' ? 'Под заказ' : ui.status(product.availability_status) }}{% if ui.part(product.part_type|default(''))|trim %}, {{ ui.part(product.part_type)|lower }}{% endif %}</strong>
-            <span class="item-copy"><button class="item-btn small" type="button" data-copy="{{ product.sku }}"><i class="item-i copy" aria-hidden="true"></i>Скопировать артикул</button><span class="copy-article-feedback" role="status"></span></span>
+            <span class="item-copy">
+              <button class="item-btn small" type="button" data-copy="{{ product.sku }}" aria-label="Скопировать артикул {{ product.sku }}">Артикул <b class="item-sku">{{ product.sku }}</b><i class="item-i copy" aria-hidden="true"></i></button>
+              <span class="copy-article-feedback" role="status"></span>
+            </span>
+            {% if product.availability_status|default('') in ['in_stock','on_request','out_of_stock'] %}
+            <span class="item-stock">{{ offers and offers[0].warehouse.city == 'Санкт-Петербург' ? 'В наличии в Санкт-Петербурге' : ui.status(product.availability_status) }}</span>
+            {% endif %}
+            {% if ui.part(product.part_type|default(''))|trim %}<span>{{ ui.part(product.part_type) }}</span>{% endif %}
           </div>
+          {% set full = product.full_description_html|default('')|striptags|trim != '' %}
+          {% if full or product.short_description|default('')|trim %}
+          <section class="item-description">
+            <h2>Описание</h2>
+            <div class="item-text" id="part-description">{% if full %}{{ product.full_description_html|raw }}{% else %}<p>{{ product.short_description }}</p>{% endif %}</div>
+            <button type="button" hidden aria-controls="part-description" aria-expanded="false">Читать полностью</button>
+          </section>
+          {% endif %}
+          <a class="item-spec-link" href="#part-specs">Характеристики ↓</a>
         </div>
         <div class="item-gallery">
           {% if photos %}
@@ -56,20 +72,19 @@
           {% endif %}
         </div>
         <form class="item-order" id="warehouse-offers" data-order>
-          <h2>Цена и наличие</h2>
+          {% if offers|length > 1 %}
           <fieldset class="item-stores"><legend>Условия поставки</legend>
             {% for offer in offers %}
               <label><input type="radio" name="store" value="{{ offer.offer_id }}"{{ loop.index0 == chosen ? ' checked' }}
                 data-offer-id="{{ offer.offer_id }}" data-offer-version="{{ offer.offer_version }}" data-warehouse-code="{{ offer.warehouse.code }}" data-warehouse-name="{{ offer.warehouse.name }}"
                 data-warehouse-city="{{ offer.warehouse.city }}" data-delivery-term="{{ offer.delivery_term }}" data-price="{{ offer.price }}">
-                <b>{{ offers|length > 1 ? offer.warehouse.name : 'Цена за 1 шт.' }}</b><b class="cost">{{ offer.price is not null ? part.money(offer.price, '₽') : 'Цена по запросу' }}</b>
-                <small>{{ offer.availability_status == 'in_stock' ? (offer.warehouse.city == 'Санкт-Петербург' ? 'В наличии в Санкт-Петербурге' : 'В наличии') : 'Под заказ' }}, {{ offer.delivery_term ?: 'срок по запросу' }}</small></label>
-            {% else %}
-              <label><input type="radio" name="store" value="" checked data-price="{{ fixed ? product.price }}" data-symbol="{{ symbols[product.currency|default('')]|default(product.currency|default('')) }}">
-                <b>Наличие и срок</b><b class="cost">{{ fixed ? ui.price(product) : 'Цена по запросу' }}</b>
-                <small>{{ product.availability_status|default('') ? ui.status(product.availability_status) ~ ', срок по запросу' : 'Для расчёта укажите количество' }}</small></label>
+                <b>{{ offer.warehouse.name }}</b><b class="cost">{{ offer.price is not null ? part.money(offer.price, '₽') : 'Цена по запросу' }}</b>
+                {% if offer.delivery_term %}<small>{{ offer.delivery_term }}</small>{% endif %}</label>
             {% endfor %}
           </fieldset>
+          {% else %}
+          <strong class="item-unit-price">{{ ui.price(product) }}</strong>
+          {% endif %}
           <div class="item-line">{{ part.quantity(product.sku) }}
             {% if managed and not offers %}
               <button class="item-btn main" type="button" data-ask="Сообщите цену и срок поставки.">Запросить</button>
@@ -80,26 +95,18 @@
                 data-warehouse-city="{{ offer.warehouse.city }}" data-delivery-term="{{ offer.delivery_term }}" data-price="{{ offer.price }}"{% endif %}>В корзину</button><span class="request-announcement" role="status" aria-live="polite"></span>
             {% endif %}
           </div>
-          <p>Заявка не резервирует товар.{% if product.offers_partial|default(false) %} Показана часть складов.{% endif %}</p>
         </form>
       </div>
-    </div>
   </div>
   <div class="shell item-info">
     <div>
-      <section><h2>Описание</h2><div class="item-text">
-        {% set full = product.full_description_html|default('')|striptags|trim != '' %}
-        {% if product.short_description|default('')|trim %}<p>{{ product.short_description }}</p>{% endif %}
-        {# The catalog boundary supplies separately named, sanitized HTML when present. #}
-        {% if full %}{{ product.full_description_html|raw }}{% elseif not product.short_description|default('')|trim %}<p>{{ heading }}. Для проверки совместимости укажите модель и серийный номер машины.</p>{% endif %}
-      </div></section>
       <section><h2>{{ machines ? 'Подходит для техники' : 'Проверка совместимости' }}</h2>
         {% if machines %}<ul class="item-machines">{% for machine in machines %}<li>{{ machine }}</li>{% endfor %}</ul>{% endif %}
         <form class="item-fit" data-fit><label>Проверить совместимость: модель и серийный номер<input name="machine" maxlength="200" placeholder="Например, номер с таблички" autocomplete="off" required></label><button class="item-btn" type="submit">Проверить</button></form>
       </section>
     </div>
     <div>
-      <section><h2>Характеристики</h2><dl class="item-specs">
+      <section id="part-specs"><h2>Характеристики</h2><dl class="item-specs">
         <div><dt>Артикул</dt><dd>{{ product.sku }}</dd></div>
         {% if product.brand %}<div><dt>Бренд</dt><dd>{% if brand %}<a href="/brand/{{ brand.slug|url_encode }}">{{ product.brand }}</a>{% else %}{{ product.brand }}{% endif %}</dd></div>{% endif %}
         {% if product.category|default(null) %}<div><dt>Категория</dt><dd><a href="/category/{{ product.category.slug|url_encode }}">{{ product.category.title }}</a></dd></div>{% endif %}
@@ -146,7 +153,7 @@
 {% import 'extension/cmteh/catalog/view/template/storefront/ui.twig' as ui %}
 <table class="item-table"><thead><tr><th>Артикул</th><th>Наименование</th><th>Бренд</th><th>Цена</th><th>Наличие</th><th>Количество</th><th><span class="item-hidden">Действие</span></th></tr></thead><tbody>
 {% for entry in entries %}{% set row = entry.product %}{% set photo = row.main_image_card|default(row.main_image_url|default('')) ?: ui.asset(row.main_image|default(''))|trim %}
-<tr><td><span class="item-pic"><img src="{{ photo ?: assets ~ 'studio/no-photo-small.webp' }}" alt="" width="56" height="56" loading="lazy"><b>{{ row.sku }}</b></span></td>
+<tr><td><a class="item-pic" href="/product/{{ row.slug|url_encode }}"><img src="{{ photo ?: assets ~ 'studio/no-photo-small.webp' }}" alt="" width="56" height="56" loading="lazy"><b>{{ row.sku }}</b></a></td>
   <td><a href="/product/{{ row.slug|url_encode }}">{{ row.title }}</a>{% set kinds = entry.kinds|filter(kind => kind != 'analog' and labels[kind] is defined) %}{% if kinds %}<small>{{ kinds|map(kind => labels[kind])|join(', ') }}</small>{% endif %}</td>
   <td>{{ row.brand }}</td><td>{{ ui.price(row) }}</td><td>{{ ui.status(row.availability_status) }}</td>
   <td>{{ _self.quantity(row.sku) }}</td><td>{{ ui.add(row, false, 'item-btn small') }}</td></tr>

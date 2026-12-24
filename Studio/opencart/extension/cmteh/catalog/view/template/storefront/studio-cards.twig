@@ -27,7 +27,7 @@
    </div>
    <a href="{{ href }}" class="part-link">{{ product.title }}</a>
    {% if intro and intro|lower != product.title|lower %}<p class="part-intro">{{ intro }}</p>{% endif %}
-   <div class="part-code"><strong>{{ product.sku }}</strong>{{ ui.copy(product.sku) }}</div>
+   <div class="part-code">{% if studio == 'shift' %}<a class="sku-link" href="{{ href }}"><strong>{{ product.sku }}</strong></a>{% else %}<strong>{{ product.sku }}</strong>{% endif %}{{ ui.copy(product.sku) }}</div>
    <div class="part-order"><strong>{{ ui.price(product) }}</strong>{{ ui.add(product) }}</div>
   </article>
  {% endfor %}

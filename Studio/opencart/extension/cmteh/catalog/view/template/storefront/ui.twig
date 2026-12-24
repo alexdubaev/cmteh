@@ -50,7 +50,7 @@
   </a>
   <a class="product-title" href="{{ href }}">{{ product.title }}</a>
   <div class="product-meta"><span>{{ product.brand }}</span>{% if product.availability_status|default('') in ['in_stock','on_request','out_of_stock'] %}<span class="stock{{ product.availability_status == 'in_stock' ? ' ok' : '' }}">{{ _self.status(product.availability_status) }}</span>{% endif %}</div>
-  <div class="sku"><span>Артикул: <strong>{{ product.sku }}</strong></span>{{ _self.copy(product.sku) }}</div>
+  <div class="sku"><span><a class="sku-link" href="{{ href }}">Артикул: <strong>{{ product.sku }}</strong></a></span>{{ _self.copy(product.sku) }}</div>
   <div class="product-bottom"><strong class="price">{{ _self.price(product) }}</strong>{{ _self.add(product) }}</div>
 </article>
 {% endautoescape %}{% endmacro %}
