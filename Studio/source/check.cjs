@@ -229,12 +229,24 @@ run(async b=>{
  }
  await p.fill('#header-article-search','1F2771');
  await p.waitForSelector('#search-options [role=option]');
+ if(id==='shift'){
+  assert.equal(await p.locator('#search-options .suggestion-code').first().textContent(),'1F-2771');
+  assert(await p.locator('#search-options .suggestion-item b').first().isVisible());
+ }
  await p.keyboard.press('Escape');
  await p.click('.st-find button[type=submit]');
  await p.waitForURL(/catalog\?q=1F2771/);
  const match=p.locator('main a.product-title').first();
  assert((await match.textContent()).includes('1F-2771')); await match.click();
- await p.waitForURL(/\/product\//);await p.locator(':is(.product-info,.item-order) [data-product-id]').first().click();
+ await p.waitForURL(/\/product\//);
+ if(id==='shift'){
+  await p.setViewportSize({width:390,height:844});
+  await p.evaluate(()=>document.fonts.ready);
+  const blocks=await p.evaluate(()=>['.item-id','.item-gallery','.item-order','.item-overview'].map(sel=>document.querySelector(sel).getBoundingClientRect().toJSON()));
+  for(let i=1;i<blocks.length;i++) assert(blocks[i].top>=blocks[i-1].bottom);
+  await p.setViewportSize({width:1920,height:1080});
+ }
+ await p.locator(':is(.product-info,.item-order) [data-product-id]').first().click();
  await p.waitForFunction(()=>[...document.querySelectorAll('[data-cart-count]')].some(b=>b.textContent.includes('1')));
  await p.locator('.site-header .request-link').click();await p.waitForURL('**/request');await p.getByText('1F-2771',{exact:true}).first().waitFor();
  await p.locator('a.brand').click();await p.waitForURL('**/?studio='+id);

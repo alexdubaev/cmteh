@@ -46,20 +46,8 @@
               <button class="item-btn small" type="button" data-copy="{{ product.sku }}" aria-label="Скопировать артикул {{ product.sku }}">Артикул <b class="item-sku">{{ product.sku }}</b><i class="item-i copy" aria-hidden="true"></i></button>
               <span class="copy-article-feedback" role="status"></span>
             </span>
-            {% if product.availability_status|default('') in ['in_stock','on_request','out_of_stock'] %}
-            <span class="item-stock">{{ offers and offers[0].warehouse.city == 'Санкт-Петербург' ? 'В наличии в Санкт-Петербурге' : ui.status(product.availability_status) }}</span>
-            {% endif %}
             {% if ui.part(product.part_type|default(''))|trim %}<span>{{ ui.part(product.part_type) }}</span>{% endif %}
           </div>
-          {% set full = product.full_description_html|default('')|striptags|trim != '' %}
-          {% if full or product.short_description|default('')|trim %}
-          <section class="item-description">
-            <h2>Описание</h2>
-            <div class="item-text" id="part-description">{% if full %}{{ product.full_description_html|raw }}{% else %}<p>{{ product.short_description }}</p>{% endif %}</div>
-            <button type="button" hidden aria-controls="part-description" aria-expanded="false">Читать полностью</button>
-          </section>
-          {% endif %}
-          <a class="item-spec-link" href="#part-specs">Характеристики ↓</a>
         </div>
         <div class="item-gallery">
           {% if photos %}
@@ -85,6 +73,9 @@
           {% else %}
           <strong class="item-unit-price">{{ ui.price(product) }}</strong>
           {% endif %}
+            {% if product.availability_status|default('') in ['in_stock','on_request','out_of_stock'] %}
+            <span class="item-stock">{{ offers and offers[0].warehouse.city == 'Санкт-Петербург' ? 'В наличии в Санкт-Петербурге' : ui.status(product.availability_status) }}</span>
+            {% endif %}
           <div class="item-line">{{ part.quantity(product.sku) }}
             {% if managed and not offers %}
               <button class="item-btn main" type="button" data-ask="Сообщите цену и срок поставки.">Запросить</button>
@@ -96,6 +87,17 @@
             {% endif %}
           </div>
         </form>
+        <div class="item-overview">
+          {% set full = product.full_description_html|default('')|striptags|trim != '' %}
+          {% if full or product.short_description|default('')|trim %}
+          <section class="item-description">
+            <h2>Описание</h2>
+            <div class="item-text" id="part-description">{% if full %}{{ product.full_description_html|raw }}{% else %}<p>{{ product.short_description }}</p>{% endif %}</div>
+            <button type="button" hidden aria-controls="part-description" aria-expanded="false">Читать полностью</button>
+          </section>
+          {% endif %}
+          <a class="item-spec-link" href="#part-specs">Характеристики ↓</a>
+        </div>
       </div>
   </div>
   <div class="shell item-info">

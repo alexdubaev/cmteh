@@ -9,8 +9,8 @@
     <section class="request-items panel" data-cart>
       <div class="section-heading"><div><h2 data-cart-heading>Корзина пока пуста</h2></div></div>
       <div class="empty-state" data-cart-empty>
-        <p>Найдите деталь в каталоге и добавьте выбранный товар в корзину.</p>
-        <div class="request-empty-actions"><a class="button primary" href="/catalog">Перейти в каталог</a><a class="button secondary" href="/parts-list">Проверить список</a></div>
+        <p>Найдите деталь по артикулу или загрузите список запчастей.</p>
+        <div class="request-empty-actions"><a class="button primary" href="/catalog">Перейти в каталог</a><a class="button secondary" href="/parts-list{% if params.article|default('') %}?article={{ params.article|url_encode }}{% endif %}">Проверить список</a></div>
       </div>
       <div class="request-lines" hidden></div>
       <div class="cart-totals" aria-live="polite" hidden></div>

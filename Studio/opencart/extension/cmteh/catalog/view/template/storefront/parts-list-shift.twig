@@ -6,7 +6,7 @@
   <div class="list-intro">
     <h1>{{ model.landing.h1|default('') ?: 'Проценить список' }}</h1>
     <p>{{ model.landing.intro|default('')|striptags|trim ?: 'Вставьте строки из Excel или загрузите файл. Детали, которых нет в каталоге, подберёт менеджер.' }}</p>
-    <div class="list-acts"><button class="item-btn main" type="button" data-open-entry disabled>{{ part.icon('table') }}Вставить из Excel</button><button class="item-btn" type="button" data-pick-file disabled>{{ part.icon('upload') }}Загрузить файл</button></div>
+    <div class="list-acts"><button class="item-btn main" type="button" data-open-entry disabled>{{ part.icon('table') }}Из Excel</button><button class="item-btn" type="button" data-pick-file disabled>{{ part.icon('upload') }}Выбрать файл</button></div>
   </div>
 </div></section>
 <div class="shell list-work">
@@ -15,7 +15,7 @@
     <p class="list-hint" data-list-loading role="status">Подготавливаем форму. Если она не откроется, <a href="/parts-list">обновите страницу</a> или <a href="/contacts">свяжитесь с нами</a>.</p>
     <p class="list-alert" data-alert role="alert" tabindex="-1" hidden></p>
     <div class="list-entry" data-entry>
-      <label for="list-text"><b>Вставьте артикулы и количество</b><span>Скопируйте колонки из Excel или напишите каждую деталь с новой строки</span></label>
+      <label for="list-text"><b>Артикулы и количество</b><span>Каждый артикул с новой строки. Без количества считаем по 1 шт.</span></label>
       <textarea id="list-text" rows="8" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="1F-2771  2&#10;DZ100212  6&#10;177-6738  4" disabled></textarea>
       <div class="list-entry-acts"><button class="item-btn main" type="button" data-check disabled>Проверить список</button><button class="info-link" type="button" data-close-entry hidden>Закрыть</button><p>До 1000 строк. Файл XLSX, CSV или TXT можно перетащить сюда. PDF и фото до 5 МБ отправим менеджеру как есть. <a href="{{ assets }}parts-request-template.csv.txt" download="parts-request-template.csv">Шаблон CSV</a></p></div>
       <noscript><p>Для проверки списка нужен JavaScript. Отправьте список нам: {{ [site.phone|default(''), site.email|default('')]|filter(v => v)|join(', ') }}.</p></noscript>

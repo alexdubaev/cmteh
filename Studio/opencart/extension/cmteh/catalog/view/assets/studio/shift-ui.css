@@ -192,3 +192,41 @@ body.shift-inner .page-shell .catalog-toolbar-right select[name=take] {
 .studio.shift .product-card a.sku-link:hover strong { text-decoration:underline; text-underline-offset:3px }
 .shift-inner .item-table td a.item-pic { display:flex; text-decoration:none; color:inherit }
 .shift-inner .item-table td a.item-pic:hover b { text-decoration:underline; text-underline-offset:3px }
+
+.studio.shift .search-wrap .search-popover:not([hidden]) {
+ max-height:min(420px,var(--search-height,44dvh)); overflow:auto; overscroll-behavior:contain;
+ background:white; color:#16191b; padding:8px; box-shadow:0 12px 32px #0003
+}
+.studio.shift .search-wrap .suggestion-item {
+ display:flex; align-items:center; gap:12px; min-height:60px; padding:9px 10px;
+ color:#16191b; text-align:left; white-space:normal; text-decoration:none; border-radius:10px
+}
+.studio.shift .search-wrap .suggestion-item[aria-selected=true] { background:#fff4cd }
+.studio.shift .suggestion-item img { flex:none; object-fit:contain; border-radius:6px }
+.studio.shift .suggestion-item > span { flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 8px; overflow-wrap:anywhere }
+.studio.shift .suggestion-item .suggestion-code,.studio.shift .suggestion-item b { font:700 15px/1.35 var(--font); color:#17191c; font-variant-numeric:tabular-nums }
+.studio.shift .suggestion-item b { grid-area:1/2; text-align:right }
+.studio.shift .search-wrap .suggestion-item strong { grid-column:1/-1; font:500 14px/1.4 var(--font); color:#42494e }
+.studio.shift .suggestion-item small { display:none }
+.studio.shift .search-actions:not(:empty) { padding:5px 8px }
+.studio.shift .search-wrap .search-actions :is(a,button) {
+ display:flex; align-items:center; justify-content:center; width:100%; min-height:44px;
+ background:#ffd229; color:#121416; border:0; border-radius:24px; font:650 15px/1.3 var(--font); text-decoration:none; cursor:pointer
+}
+.studio.shift .search-actions :is(a,button):hover { background:#f7c311 }
+.studio.shift .search-wrap :is(.history-item,.search-all) { min-height:44px }
+@media(max-width:480px) {
+ .studio.shift .search-wrap .suggestion-item { gap:8px; padding:8px 4px }
+ .studio.shift .suggestion-item img { width:42px; height:42px }
+ .studio.shift .suggestion-item > span { display:flex; flex-wrap:wrap; justify-content:space-between }
+ .studio.shift .search-wrap .suggestion-item strong { order:1; width:100% }
+}
+
+.studio.shift #selection .maker-tabs a { display:inline-flex; align-items:center; min-height:44px }
+.studio.shift #selection :is(.price,.part-price) { font-variant-numeric:tabular-nums }
+.studio.shift #selection .part-picture { background:#fff }
+@media(max-width:760px) {
+ .studio.shift #selection .maker-tabs { scroll-snap-type:x proximity; scroll-padding-inline:8px }
+ .studio.shift #selection .maker-tabs a { scroll-snap-align:start }
+ .studio.shift #selection .shelf-options { margin-block:8px 12px }
+}

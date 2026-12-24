@@ -78,6 +78,25 @@ if (item) {
       zoom.querySelector('[data-of]').textContent = (current + 1) + ' из ' + views.length;
     };
     if (views.length) show(0);
+    if (views.length > 1) {
+      for (const surface of item.querySelectorAll('[data-zoom], .item-zoom img')) {
+        let start;
+        surface.addEventListener('touchstart', event => {
+          start = event.touches.length === 1 ? event.touches[0] : null;
+        }, {passive:true});
+        surface.addEventListener('touchend', event => {
+          if (!start || event.touches.length) return;
+          const end = event.changedTouches[0];
+          const dx = end.clientX - start.clientX;
+          const dy = end.clientY - start.clientY;
+          start = null;
+          if (Math.abs(dx) < Math.max(48, Math.abs(dy) * 1.6)) return;
+          event.preventDefault();
+          show(current + (dx < 0 ? 1 : -1));
+          if (!zoom.open) views[current].scrollIntoView({block:'nearest', inline:'nearest'});
+        }, {passive:false});
+      }
+    }
     views.forEach((view, index) => view.addEventListener('click', () => show(index)));
     for (const turn of zoom.querySelectorAll('[data-turn]')) turn.addEventListener('click', () => show(current + Number(turn.dataset.turn)));
     zoom.addEventListener('keydown', (event) => {

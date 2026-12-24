@@ -1,4 +1,4 @@
-import { bindProductActions } from '../storefront.mjs?v=20261222-2';
+import { bindProductActions } from '../storefront.mjs?v=20261224-1';
 import { setupCatalogView } from '../evolution.js?v=12';
 
 const units = new Set(['engine','hydraulics','transmission','filters','fuel','cooling','attachments','electrical','bearings','seals','belts']);
@@ -142,6 +142,17 @@ async function updateResults(url, push) {
 
 if (document.body.classList.contains('shift-inner')) {
   prepareCards(main);
+  // Preserve the row the buyer opened even after the filters replaced the grid.
+  main.addEventListener('click', event => {
+    if (event.target.closest('a[href^="/product/"]') && !event.ctrlKey && !event.metaKey) {
+      history.replaceState({...history.state, productScroll:window.scrollY}, '');
+    }
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted || performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') return;
+    const top = history.state?.productScroll;
+    if (Number.isFinite(top)) requestAnimationFrame(() => window.scrollTo({top,behavior:'instant'}));
+  });
   const filters = main.querySelector('.filter-disclosure');
   if (filters) {
     prepareFilters(main, filters.open);
