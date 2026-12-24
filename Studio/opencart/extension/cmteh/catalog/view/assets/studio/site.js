@@ -33,7 +33,7 @@ if (variant === 'shift' || (!home && document.querySelector('[data-shift-style]'
   const observers = new WeakMap();
   const inspect = img => {
     if (!(img instanceof HTMLImageElement) ||
-        !img.closest('.product-art,.part-picture,.item-shot,.item-mini,.item-zoom,.item-pic,.unit-tiles,.cart-item,.cart-line')) return;
+        !img.closest('.suggestion-item,.product-art,.part-picture,.item-shot,.item-mini,.item-zoom,.item-pic,.unit-tiles,.cart-item,.cart-line')) return;
     img.style.removeProperty('clip-path');
     img.style.removeProperty('scale');
     observers.get(img)?.disconnect();
