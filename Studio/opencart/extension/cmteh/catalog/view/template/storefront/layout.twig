@@ -70,18 +70,18 @@
     {% if studio in ['shift','axis'] %}<link rel="stylesheet" href="{{ assets }}studio/product-shelf.css?v=2">{% endif %}
     {% if studio == 'shift' %}
       <link rel="stylesheet" href="{{ assets }}studio/night.css?v=6">
-      <link rel="stylesheet" href="{{ assets }}studio/shift-ui.css?v=6">
+      <link rel="stylesheet" href="{{ assets }}studio/shift-ui.css?v=7">
       <link rel="stylesheet" href="{{ assets }}studio/shift-menu.css?v=3">
       <link rel="modulepreload" href="{{ assets }}studio/fog.mjs?v=1">
     {% endif %}
     <script type="module" src="{{ assets }}industrial.js?v=11"></script>
   {% else %}
-    {% for sheet in ['industrial.css?v=11', 'studio/site.css?v=2', 'studio/night.css?v=6', 'studio/shift-ui.css?v=6', 'studio/shift-menu.css?v=3', 'studio/shift-inner.css?v=5']|merge(night ? ['studio/shift-product.css?v=3'] : [])|merge(night and page != 'product' ? ['studio/shift-info.css?v=3'] : [])|merge(page == 'parts-list' ? ['studio/shift-list.css?v=2'] : []) %}
+    {% for sheet in ['industrial.css?v=11', 'studio/site.css?v=2', 'studio/night.css?v=6', 'studio/shift-ui.css?v=7', 'studio/shift-menu.css?v=3', 'studio/shift-inner.css?v=5']|merge(night ? ['studio/shift-product.css?v=3'] : [])|merge(night and page != 'product' ? ['studio/shift-info.css?v=4'] : [])|merge(page == 'parts-list' ? ['studio/shift-list.css?v=2'] : []) %}
       <link rel="stylesheet" href="{{ assets }}{{ sheet }}" media="not all" fetchpriority="high" data-shift-style>
     {% endfor %}
     <script src="{{ assets }}studio/shift-styles.js?v=2"></script>
   {% endif %}
-  <script type="module" src="{{ assets }}studio/site.js?v=17"></script>
+  <script type="module" src="{{ assets }}studio/site.js?v=18"></script>
   <script type="module" src="{{ assets }}studio/shift-menu.mjs?v=4"></script>
   {% if page == 'product' %}<script type="module" src="{{ assets }}studio/shift-product.mjs?v=4"></script>{% elseif page == 'parts-list' %}<script type="module" src="{{ assets }}studio/shift-list.mjs?v=2"></script>{% elseif night %}<script type="module" src="{{ assets }}studio/shift-info.mjs?v=2"></script>{% endif %}
 </head>

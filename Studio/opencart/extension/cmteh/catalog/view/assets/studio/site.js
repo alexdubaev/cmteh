@@ -281,3 +281,7 @@ if (tender) {
     input.dispatchEvent(new Event('change',{bubbles:true}));
   });
 }
+
+for (const form of document.querySelectorAll('form.stock-size')) {
+  form.addEventListener('change', () => form.requestSubmit());
+}

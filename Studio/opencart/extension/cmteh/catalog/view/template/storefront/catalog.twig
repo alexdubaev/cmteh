@@ -33,7 +33,7 @@
               <select name="sort" aria-label="Сортировка">
                 {% for key, label in sorts %}<option value="{{ key }}"{% if key == params.sort|default('popular') %} selected{% endif %}>{{ label }}</option>{% endfor %}
               </select>
-              <select name="take" aria-label="Товаров на странице">{% for n in [12,25,50,100] %}<option value="{{ n }}"{{ model.limit == n ? ' selected' }}>{{ n }} шт.</option>{% endfor %}</select>
+              <select name="take" aria-label="Товаров на странице">{% for n in [12,25,50,100] %}<option value="{{ n }}"{{ model.limit == n ? ' selected' }}>{{ n }}</option>{% endfor %}</select>
               <button class="sort-apply" type="submit">Применить</button>
             </form>
           </div>

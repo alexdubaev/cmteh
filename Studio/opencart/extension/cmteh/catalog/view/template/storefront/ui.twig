@@ -116,3 +116,13 @@
 {% for code, text in {'':'Любая',under5:'До 5 000 ₽', '5to25':'5 000–24 999 ₽',over25:'От 25 000 ₽',quote:'По запросу'} %}<option value="{{ code }}"{{ value == code ? ' selected' }}>{{ text }}</option>{% endfor %}
 </select></label>
 {% endautoescape %}{% endmacro %}
+
+{% macro pageSize(path, defaultSize, selected, maker = '') %}{% autoescape 'html' %}
+<form class="stock-size" method="get" action="{{ path }}">
+  {% if maker %}<input type="hidden" name="maker" value="{{ maker }}">{% endif %}
+  <select name="take" aria-label="Товаров на странице" title="Товаров на странице">
+    {% for n in [defaultSize,25,50,100] %}<option value="{{ n }}"{{ n == selected ? ' selected' }}>{{ n }}</option>{% endfor %}
+  </select>
+  <noscript><button>Применить</button></noscript>
+</form>
+{% endautoescape %}{% endmacro %}
