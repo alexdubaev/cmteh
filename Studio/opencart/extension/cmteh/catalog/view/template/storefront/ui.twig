@@ -68,7 +68,7 @@
 </article>
 {% endautoescape %}{% endmacro %}
 {% macro catalogHref(params, patch = {}) %}{% autoescape 'html' %}
-{%- set keys = ['q', 'brand', 'category', 'availability', 'partType', 'sort'] -%}
+{%- set keys = ['q', 'brand', 'category', 'availability', 'partType', 'sort', 'take'] -%}
 {%- set query = {} -%}
 {%- for key in keys -%}
   {%- set value = key in patch|keys ? patch[key] : params[key]|default('') -%}

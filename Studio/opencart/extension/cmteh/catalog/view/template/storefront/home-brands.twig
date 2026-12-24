@@ -1,8 +1,9 @@
 {% autoescape 'html' %}
+{% import templates ~ 'shift-parts.twig' as part %}
 {% if brands %}<section id="brands" class="v-makers"><div class="shell">
 <h2>{{ home.brands_title|default('Бренды') }}</h2>
 <div class="v-logos">{% for brand in brands %}
-<a href="/brand/{{ brand.slug|url_encode }}" data-maker="{{ brand.slug }}">{% include templates ~ 'v3-mark.twig' %}{% if studio != 'axis' and brand.matches is defined %}<span class="v-amount">Товаров {{ brand.matches }}</span>{% endif %}</a>
+<a href="/brand/{{ brand.slug|url_encode }}" data-maker="{{ brand.slug }}">{% if studio == 'shift' %}{% set mark = part.logo(brand, assets)|trim %}{% if mark %}{{ mark|raw }}{% else %}<strong class="maker-name">{{ brand.name }}</strong>{% endif %}{% else %}{% include templates ~ 'v3-mark.twig' %}{% endif %}{% if studio not in ['axis','shift'] and brand.matches is defined %}<span class="v-amount">Товаров {{ brand.matches }}</span>{% endif %}</a>
 {% endfor %}</div>
 <a class="v-more" href="/brands">{{ home.brands_link_text|default('Все бренды') }}{% if studio != 'axis' %} <span aria-hidden="true">→</span>{% endif %}</a>
 </div></section>{% endif %}

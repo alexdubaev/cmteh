@@ -92,12 +92,14 @@ function prepareFilters(root, open) {
   });
   form.append(jump);
   form.addEventListener('change', filterResults);
-  toolbar.querySelector('select').addEventListener('change', filterResults);
+  toolbar.querySelectorAll('select').forEach(el => el.addEventListener('change', filterResults));
 }
 
 function filterResults() {
   const params = new URLSearchParams(new FormData(main.querySelector('.facet-form')));
   const sort = main.querySelector('.catalog-toolbar select').value;
+  const take = main.querySelector('.catalog-toolbar select[name=take]')?.value;
+  if (take && take !== '12') params.set('take', take);
   if (sort !== 'popular') params.set('sort', sort);
   for (const [key, value] of [...params]) if (!value) params.delete(key);
   const url = new URL('/catalog', location.origin);

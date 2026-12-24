@@ -24,41 +24,51 @@ try {
 } catch {}
 if(variant) for(const a of document.querySelectorAll('a[href="/"]')) a.href='/?studio='+variant;
 
-// Keep the full desktop sections and expose the same links on demand on phones.
-if (variant === 'shift') {
-  const sections = [...home.querySelectorAll('main > #brands, main > #units')];
-  if (sections.length) {
-    const bar = document.createElement('div');
-    bar.className = 'shell home-browse';
-    const close = () => {
-      for (const button of bar.children) button.setAttribute('aria-expanded', 'false');
-      for (const section of sections) section.classList.remove('is-expanded');
-    };
-    for (const section of sections) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = section.id === 'brands' ? 'Бренды' : 'Категории';
-      button.setAttribute('aria-controls', section.id);
-      button.setAttribute('aria-expanded', 'false');
-      button.addEventListener('click', () => {
-        const open = !section.classList.contains('is-expanded');
-        close();
-        if (open) {
-          section.classList.add('is-expanded');
-          button.setAttribute('aria-expanded', 'true');
-        }
-      });
-      bar.append(button);
+// Some catalogue originals contain symmetric black studio bars. Clip only
+// verified solid columns and leave the full resolution source untouched.
+if (variant === 'shift' || (!home && document.querySelector('[data-shift-style]'))) {
+  const probe = document.createElement('canvas');
+  probe.height = 32;
+  const ctx = probe.getContext('2d', {willReadFrequently:true});
+  const observers = new WeakMap();
+  const inspect = img => {
+    if (!(img instanceof HTMLImageElement) ||
+        !img.closest('.product-art,.part-picture,.item-shot,.item-mini,.item-zoom,.item-pic,.unit-tiles,.cart-item,.cart-line')) return;
+    img.style.removeProperty('clip-path');
+    observers.get(img)?.disconnect();
+    observers.delete(img);
+    if (!ctx || !img.naturalHeight || !img.currentSrc.startsWith(location.origin + '/') ||
+        !/\/(api\/assets|image\/)/.test(img.currentSrc)) return;
+    const w = probe.width = Math.min(1200,img.naturalWidth);
+    let pixels;
+    try {
+      ctx.drawImage(img,0,0,w,32);
+      pixels = ctx.getImageData(0,0,w,32).data;
+    } catch { return; }
+    function dark(x) {
+      for(let y=0;y<32;y++) {
+        const i=(y*w+x)*4;
+        if(pixels[i+3]<250 || Math.max(pixels[i],pixels[i+1],pixels[i+2])>28) return false;
+      }
+      return true;
     }
-    sections[0].before(bar);
-    document.addEventListener('keydown', event => {
-      const button = bar.querySelector('[aria-expanded="true"]');
-      if (event.key !== 'Escape' || !button || !bar.offsetWidth) return;
-      if (!bar.contains(event.target) && !sections.some(section => section.contains(event.target))) return;
-      close();
-      button.focus();
-    });
-  }
+    let left=0,right=0;
+    while(left<w/3 && dark(left)) left++;
+    while(right<w/3 && dark(w-1-right)) right++;
+    if(left<3 || left>=w/3 || Math.abs(left-right)>2) return;
+    const inset=100*(left+0.5)/w;
+    const resize = () => {
+      const width = Math.min(img.clientWidth, img.clientHeight * img.naturalWidth / img.naturalHeight);
+      const edge = (img.clientWidth - width) / 2 + width * inset / 100;
+      img.style.clipPath = 'inset(0 ' + Math.ceil(edge) + 'px)';
+    };
+    const observer = new ResizeObserver(resize);
+    observers.set(img,observer);
+    observer.observe(img);
+    resize();
+  };
+  document.addEventListener('load',e=>inspect(e.target),true);
+  document.querySelectorAll('main img').forEach(img=>{if(img.complete) inspect(img)});
 }
 
 const yard = document.querySelector('[data-yard]');

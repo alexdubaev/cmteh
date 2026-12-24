@@ -4,23 +4,23 @@
 {% macro scene(name, assets) %}{% autoescape 'html' %}<picture><source media="(max-width:900px)" srcset="{{ assets }}studio/scene-{{ name }}-phone.webp"><img class="info-scene" src="{{ assets }}studio/scene-{{ name }}.webp" alt="" fetchpriority="high"></picture>{% endautoescape %}{% endmacro %}
 {% macro parts(count) %}{% set last = count % 10 %}{% set tens = count % 100 %}{{ count|number_format(0, ',', ' ') }} {{ last == 1 and tens != 11 ? 'деталь' : (last in [2, 3, 4] and tens not in [12, 13, 14] ? 'детали' : 'деталей') }}{% endmacro %}
 {% macro logo(brand, assets) %}{% autoescape 'html' %}
-{%- set files = {'john-deere': 'brand-john-deere.png', 'caterpillar': 'brand-caterpillar.png'} -%}
+{%- set files = {'john-deere': 'brand-john-deere.png', 'caterpillar': 'brand-caterpillar.png','hitachi':'brand-hitachi.png','komatsu':'brand-komatsu.svg','cnh':'brand-cnh.png','doosan':'brand-doosan.svg','jcb':'brand-jcb.svg','sany':'brand-sany.svg','volvo':'brand-volvo.svg','perkins':'brand-perkins.png','claas':'brand-claas.svg','milequip':'brand-milequip.jpg'} -%}
 {%- set file = brand.image_url|default('') ?: (files[brand.slug|default('')] is defined ? assets ~ 'studio/' ~ files[brand.slug] : '') -%}
 {%- if file %}<img src="{{ file }}" alt="{{ brand.name }}">{% endif -%}
 {% endautoescape %}{% endmacro %}
 {% macro marks(brands, assets, few = false) %}{% autoescape 'html' %}
 <div class="info-marks{{ few ? ' few' }}{{ brands|length < 5 ? ' of-' ~ brands|length }}">{% for brand in brands %}{% set logo = _self.logo(brand, assets)|trim %}
-  <a href="/brand/{{ brand.slug|url_encode }}"><strong>{% if logo %}{{ logo|raw }}{% else %}{{ brand.name }}{% endif %}</strong>{% if not few %}<span>{{ brand.total|default(0) ? _self.parts(brand.total) : 'Детали по запросу' }}{{ _self.icon('next') }}</span>{% endif %}</a>{% endfor %}
+  <a href="/brand/{{ brand.slug|url_encode }}"><strong>{% if logo %}{{ logo|raw }}{% else %}{{ brand.name }}{% endif %}</strong></a>{% endfor %}
 </div>
 {% endautoescape %}{% endmacro %}
 {% macro requisites(rows) %}{% autoescape 'html' %}
 <dl class="info-rows">{% for row in rows %}<div><dt>{{ row[0] }}</dt><dd>{{ row[1]|replace({'-': '‑'}) }}</dd><button class="info-take" type="button" data-take="{{ row[1] }}" aria-label="Скопировать: {{ row[0] }}">{{ _self.icon('copy') }}</button></div>{% endfor %}</dl>
 {% endautoescape %}{% endmacro %}
 {% macro takeAll(rows, label, main = false) %}{% autoescape 'html' %}<button class="item-btn{{ main ? ' main' }}" type="button" data-take="{{ rows|map(row => row[0] ~ ': ' ~ row[1])|join('\n') }}">{{ _self.icon('copy') }}{{ label }}</button>{% endautoescape %}{% endmacro %}
-{% macro pager(path, current, pages) %}{% autoescape 'html' %}
+{% macro pager(path, current, pages, take = 0) %}{% autoescape 'html' %}
 {% if pages > 1 or current > 1 %}<nav class="info-pager" aria-label="Страницы">
-  {% if current > 1 %}<a class="item-btn" href="{{ current == 2 ? path : path ~ '?page=' ~ (current - 1) }}" rel="prev"><i class="item-i next back" aria-hidden="true"></i>Предыдущая</a>{% endif %}
+  {% if current > 1 %}<a class="item-btn" href="{{ current == 2 ? path : path ~ '?page=' ~ (current - 1) }}{% if take > 12 %}{{ current == 2 ? '?' : '&' }}take={{ take }}{% endif %}" rel="prev"><i class="item-i next back" aria-hidden="true"></i>Предыдущая</a>{% endif %}
   <span>Страница {{ current }}{% if pages >= current %} из {{ pages }}{% endif %}</span>
-  {% if pages > current %}<a class="item-btn" href="{{ path }}?page={{ current + 1 }}" rel="next">Следующая{{ _self.icon('next') }}</a>{% endif %}
+  {% if pages > current %}<a class="item-btn" href="{{ path }}?page={{ current + 1 }}{% if take > 12 %}&amp;take={{ take }}{% endif %}" rel="next">Следующая{{ _self.icon('next') }}</a>{% endif %}
 </nav>{% endif %}
 {% endautoescape %}{% endmacro %}
