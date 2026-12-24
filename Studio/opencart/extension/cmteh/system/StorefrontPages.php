@@ -399,13 +399,21 @@ final class StorefrontPages
         $model['trail'] = array_merge($trail, array_reverse($branch));
         if ($page === 'product') $model['trail'][] = [$record['sku'], StorefrontSeo::encodePath($path)];
         $model['facet_categories'] = [];
+        $model['branches'] = [];
+        $model['expanded'] = $seen;
         foreach ($index as $key => $unit) {
             $counts = $model['menu_totals']['category'][$key] ?? [];
             $count = $brand === '' ? array_sum($counts) : ($counts[$brand] ?? 0);
+            if ($brand !== '' && $count && !self::partHeading($unit['title']) && in_array($page, ['brand', 'catalog'], true)) {
+                $model['branches'][$unit['parent_slug'] ?? ''][] = ['slug' => $key, 'title' => $unit['title']];
+            }
             if (($page === 'catalog' && $key === $selected) ||
                 (($unit['parent_slug'] ?? '') === $selected && $count && !self::partHeading($unit['title']))) {
                 $model['facet_categories'][] = $unit;
             }
+        }
+        if ($page === 'catalog' && $brand !== '' && count($model['branches']) === 1 && isset($model['branches'][''])) {
+            $model['facet_categories'] = $model['branches'][''];
         }
     }
 
@@ -532,7 +540,7 @@ final class StorefrontPages
             }
         }
         foreach (['availability' => Catalog::AVAILABILITY, 'partType' => Catalog::PART_TYPES,
-                  'sort' => ['popular', 'title', 'price_asc', 'price_desc']] as $key => $values) {
+                  'budget' => ['under5', '5to25', 'over25', 'quote'], 'sort' => ['popular', 'title', 'price_asc', 'price_desc']] as $key => $values) {
             if (in_array($raw[$key] ?? null, $values, true)) {
                 $params[$key] = $raw[$key];
             }
@@ -547,7 +555,7 @@ final class StorefrontPages
 
     private function filtered(array $params): bool
     {
-        foreach (['q', 'brand', 'category', 'availability', 'partType', 'sort'] as $key) {
+        foreach (['q', 'brand', 'category', 'availability', 'partType', 'budget', 'sort'] as $key) {
             if (isset($params[$key]) && $params[$key] !== '') {
                 return true;
             }

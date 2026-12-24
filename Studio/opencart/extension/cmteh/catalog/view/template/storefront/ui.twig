@@ -75,7 +75,7 @@
 </article>
 {% endautoescape %}{% endmacro %}
 {% macro catalogHref(params, patch = {}) %}{% autoescape 'html' %}
-{%- set keys = ['q', 'brand', 'category', 'availability', 'partType', 'sort', 'take'] -%}
+{%- set keys = ['q', 'brand', 'category', 'availability', 'partType', 'budget', 'sort', 'take'] -%}
 {%- set query = {} -%}
 {%- for key in keys -%}
   {%- set value = key in patch|keys ? patch[key] : params[key]|default('') -%}
@@ -97,4 +97,22 @@
   {% for link in links %}
     {% if loop.last %}<span aria-current="page">{{ link[0] }}</span>{% else %}<a href="{{ link[1] }}">{{ link[0] }}</a><span aria-hidden="true">/</span>{% endif %}
   {% endfor %}
+{% endautoescape %}{% endmacro %}
+
+{% macro branch(groups, parent, params, expanded) %}{% autoescape 'html' %}
+{% for node in groups[parent]|default([]) %}
+  {% set link = _self.catalogHref(params, {category:node.slug}) %}
+  {% if groups[node.slug] is defined %}
+    <details{% if expanded[node.slug] is defined %} open{% endif %}>
+      <summary>{{ node.title }}</summary>
+      <div><a href="{{ link }}"{% if params.category|default('') == node.slug %} aria-current="page"{% endif %}>Все детали раздела</a>
+      {{ _self.branch(groups, node.slug, params, expanded) }}</div>
+    </details>
+  {% else %}<a href="{{ link }}"{% if params.category|default('') == node.slug %} aria-current="page"{% endif %}>{{ node.title }}</a>{% endif %}
+{% endfor %}
+{% endautoescape %}{% endmacro %}
+{% macro prices(value) %}{% autoescape 'html' %}
+<label>Цена за штуку<select name="budget">
+{% for code, text in {'':'Любая',under5:'До 5 000 ₽', '5to25':'5 000–24 999 ₽',over25:'От 25 000 ₽',quote:'По запросу'} %}<option value="{{ code }}"{{ value == code ? ' selected' }}>{{ text }}</option>{% endfor %}
+</select></label>
 {% endautoescape %}{% endmacro %}

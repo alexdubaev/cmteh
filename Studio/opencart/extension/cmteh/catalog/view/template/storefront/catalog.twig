@@ -14,6 +14,7 @@
   brand: params.brand|default('') ? 'Бренд: ' ~ filterBrand.name|default(params.brand) : '',
   category: params.category|default('') ? 'Категория: ' ~ filterCategory.title|default(params.category) : '',
   availability: params.availability|default('') ? 'Наличие: ' ~ availability[params.availability]|default(params.availability) : '',
+  budget: params.budget|default('') ? {under5:'До 5 000 ₽','5to25':'5 000–24 999 ₽',over25:'От 25 000 ₽',quote:'Цена по запросу'}[params.budget] : '',
   partType: params.partType|default('') ? 'Тип: ' ~ types[params.partType]|default(params.partType) : ''
 }|filter(label => label is not empty) %}
 <div class="shell page-shell">
@@ -28,7 +29,7 @@
           {% if model.partial|default(false) %}<span class="catalog-partial" role="status">Часть совпадений не проверена.</span>{% endif %}
           <div class="catalog-toolbar-right">
             <form action="/catalog" method="get">
-              {% for key in ['q', 'brand', 'category', 'availability', 'partType'] %}{% if params[key]|default('') %}<input type="hidden" name="{{ key }}" value="{{ params[key] }}">{% endif %}{% endfor %}
+              {% for key in ['q', 'brand', 'category', 'availability', 'partType', 'budget'] %}{% if params[key]|default('') %}<input type="hidden" name="{{ key }}" value="{{ params[key] }}">{% endif %}{% endfor %}
               <select name="sort" aria-label="Сортировка">
                 {% for key, label in sorts %}<option value="{{ key }}"{% if key == params.sort|default('popular') %} selected{% endif %}>{{ label }}</option>{% endfor %}
               </select>
@@ -52,11 +53,20 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
             Фильтры
           </div>
+          {% set showTree = filterBrand and model.branches|length > 1 and model.branches['']|default([]) %}
+          {% if showTree %}
+            <nav class="unit-tree" aria-label="Категории {{ filterBrand.name }}">
+              <a href="{{ ui.catalogHref(params,{category:''}) }}">Все категории</a>
+              {{ ui.branch(model.branches,'',params,model.expanded) }}
+            </nav>
+            {% if filterCategory %}<input type="hidden" name="category" value="{{ filterCategory.slug }}">{% endif %}
+          {% endif %}
           {% for name, group in {
             brand: {title:'Бренд', all:'Все бренды', items:brands},
             category: {title:'Категория', all:'Все категории', items:model.facet_categories}
           } %}
-            <details class="facet-group" data-group="{{ name }}" open>
+            {% if name != 'category' or not showTree %}
+            <details class="facet-group"  data-group="{{ name }}" open>
               <summary id="facet-{{ name }}">{{ group.title }}</summary>
               <div role="radiogroup" aria-labelledby="facet-{{ name }}">
                 <label><input type="radio" name="{{ name }}" value=""{% if not params[name]|default('') %} checked{% endif %}>{{ group.all }}</label>
@@ -66,10 +76,12 @@
               </div>
               {% if group.items|length > 5 %}<button type="button" class="facet-more" aria-expanded="false">Ещё {{ group.items|length - 5 }}</button>{% endif %}
             </details>
+            {% endif %}
           {% endfor %}
         </template>
         <form class="facet-form" action="/catalog" method="get">
           {% for key in ['q', 'brand', 'category', 'sort'] %}{% if params[key]|default('') %}<input type="hidden" name="{{ key }}" value="{{ params[key] }}">{% endif %}{% endfor %}
+          {{ ui.prices(params.budget|default("")) }}
           <label>Наличие<select name="availability"><option value="">Любое</option>
             {% for key, label in availability %}<option value="{{ key }}"{% if key == params.availability|default('') %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></label>
