@@ -204,7 +204,7 @@ export function setupPartsList(root, { prefill = new URLSearchParams(location.se
             const group = node('div', '', 'list-warehouse-choice');
             if (choice) group.append(node('strong', choice.warehouse.name + (choice.warehouse.city ? ', ' + choice.warehouse.city : '')),
               node('span', (choice.price === null ? 'Цена по запросу' : choice.price.replace('.', ',') + ' ₽') + ' · ' + (choice.delivery_term || 'Срок по запросу')));
-            const button = node('button', choice ? 'Выбрать склад' : 'В корзину', 'button secondary'); button.type = 'button';
+            const button = node('button', 'В корзину', 'button secondary'); button.type = 'button';
             if (choice && choice.availability_status !== 'in_stock') { button.disabled = true; button.textContent = 'Нет в наличии'; }
             const feedback = node('span', '', 'list-add-feedback'); feedback.setAttribute('role', 'status');
             button.addEventListener('click', async () => {

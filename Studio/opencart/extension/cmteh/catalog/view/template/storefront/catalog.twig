@@ -17,7 +17,7 @@
   partType: params.partType|default('') ? 'Тип: ' ~ types[params.partType]|default(params.partType) : ''
 }|filter(label => label is not empty) %}
 <div class="shell page-shell">
-  <div class="breadcrumbs catalog-breadcrumbs"><a href="/">Главная</a><span>/</span><span>{{ landing.title|default('Каталог') }}</span></div>
+  <div class="breadcrumbs catalog-breadcrumbs">{% if studio == 'shift' %}{{ ui.trail(model.trail) }}{% else %}<a href="/">Главная</a><span>/</span><span>{{ landing.title|default('Каталог') }}</span>{% endif %}</div>
   <div class="v-toolbar">{% if filterCategory %}<a href="/category/{{ filterCategory.slug|url_encode }}">← {{ filterCategory.title }} всех брендов</a>{% endif %}{% if filterBrand %}<a href="/brand/{{ filterBrand.slug|url_encode }}">Все узлы {{ filterBrand.name }} →</a>{% endif %}</div>
   <div class="catalog-layout">
     <div class="catalog-heading-row">
@@ -54,7 +54,7 @@
           </div>
           {% for name, group in {
             brand: {title:'Бренд', all:'Все бренды', items:brands},
-            category: {title:'Категория', all:'Все категории', items:categories}
+            category: {title:'Категория', all:'Все категории', items:model.facet_categories}
           } %}
             <details class="facet-group" data-group="{{ name }}" open>
               <summary id="facet-{{ name }}">{{ group.title }}</summary>
@@ -81,7 +81,7 @@
         </form>
         <details open><summary>Категории</summary><div class="filter-links">
           <a class="{{ not params.category|default('') ? 'active' : '' }}" href="{{ ui.catalogHref(params, {category: ''}) }}">Все категории</a>
-          {% for category in categories %}<a class="{{ category.slug == params.category|default('') ? 'active' : '' }}" href="{{ ui.catalogHref(params, {category: category.slug}) }}">{% if category.parent_slug|default('') %}<span aria-hidden="true">↳ </span>{% endif %}{{ category.title }}</a>{% endfor %}
+          {% for category in (studio == 'shift' ? model.facet_categories : categories) %}<a class="{{ category.slug == params.category|default('') ? 'active' : '' }}" href="{{ ui.catalogHref(params, {category: category.slug}) }}">{% if category.parent_slug|default('') %}<span aria-hidden="true">↳ </span>{% endif %}{{ category.title }}</a>{% endfor %}
         </div></details>
         <details open><summary>Бренд</summary><div class="filter-links">
           <a class="{{ not params.brand|default('') ? 'active' : '' }}" href="{{ ui.catalogHref(params, {brand: ''}) }}">Все бренды</a>

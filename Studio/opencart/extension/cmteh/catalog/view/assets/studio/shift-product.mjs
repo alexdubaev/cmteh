@@ -1,20 +1,13 @@
-import { normalizeQuantity } from '../cart.mjs?v=20261117-2';
 import { bindQuantities } from './shift-quantity.mjs?v=1';
 
 const item = document.querySelector('.item');
 if (item) {
   const order = item.querySelector('[data-order]');
   const add = order.querySelector('[data-add-article]');
-  const sum = order.querySelector('[data-sum]');
 
   function updateOrder() {
     const store = order.querySelector('[name=store]:checked');
-    const quantity = normalizeQuantity(order.querySelector('.item-qty input').value);
     if (add && store.dataset.offerId) Object.assign(add.dataset, store.dataset);
-    const total = Number(store.dataset.price) * quantity;
-    sum.textContent = store.dataset.price
-      ? total.toLocaleString('ru-RU', { minimumFractionDigits: Number.isInteger(total) ? 0 : 2, maximumFractionDigits: 2 }) + ' ' + (store.dataset.symbol || '₽')
-      : 'По запросу';
   }
 
   bindQuantities(item, (input) => { if (order.contains(input)) updateOrder(); });

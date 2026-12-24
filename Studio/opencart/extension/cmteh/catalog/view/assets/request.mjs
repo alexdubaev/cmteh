@@ -222,13 +222,13 @@ function setupCart(cart) {
           const accept = quantityButton("Принять новые условия " + label, "Принять новые условия", () => review(item, entry.offer));
           accept.className = "cart-review button secondary";
           accept.disabled = entry.offer.availability_status !== "in_stock";
-          if (accept.disabled) accept.textContent = "Нет в наличии — выберите другой склад";
+          if (accept.disabled) accept.textContent = "Нет в наличии — проверьте другие предложения";
           body.append(accept);
         }
-        const link = element("a", "Выбрать склад заново"); link.href = "/catalog?q=" + encodeURIComponent(item.article); body.append(link);
+        const link = element("a", "Обновить позицию"); link.href = "/catalog?q=" + encodeURIComponent(item.article); body.append(link);
       } else if (entry?.product?.inventory_managed) {
-        body.append(element("span", "Склад не выбран. Удалите эту строку после выбора нужного склада.", "cart-selection-warning"));
-        const link = element("a", "Выбрать склад"); link.href = "/product/" + encodeURIComponent(entry.product.slug) + "#warehouse-offers"; body.append(link);
+        body.append(element("span", "Добавьте товар заново по актуальной цене и удалите прежнюю строку.", "cart-selection-warning"));
+        const link = element("a", "Открыть товар"); link.href = "/product/" + encodeURIComponent(entry.product.slug) + "#warehouse-offers"; body.append(link);
       }
       const unit = fixedPrice(item.warehouseSelection ? { price_status: "fixed", price: item.price, currency: item.currency } : entry?.product);
       let priceMessage = "Цена по запросу";
