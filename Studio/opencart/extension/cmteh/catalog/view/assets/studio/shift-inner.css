@@ -431,3 +431,17 @@
 .shift-inner .catalog-layout:has(.catalog-controls) > :is(.catalog-content,.filter-disclosure) { visibility: hidden; animation: shift-show 0s 3s forwards }
 .shift-inner .v-toolbar:has(+ .catalog-layout) { position: absolute; visibility: hidden; animation: shift-show 0s 3s forwards }
 @keyframes shift-show { to { visibility: visible } }
+
+.shift-inner .unit-tree { display:block; max-height:min(52vh,560px); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain }
+.shift-inner .unit-tree details { display:block; padding:0; margin:0; border:none }
+.shift-inner .unit-tree :is(a,summary) {
+ display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:42px; padding:9px 6px;
+ color:#17191b; font:550 14px/1.35 var(--font); text-decoration:none; overflow-wrap:anywhere; cursor:pointer; list-style:none
+}
+.shift-inner .unit-tree summary::-webkit-details-marker { display:none }
+.shift-inner .unit-tree summary::after { content:'+'; font-size:19px; line-height:1 }
+.shift-inner .unit-tree details[open]>summary::after { content:'−' }
+.shift-inner .unit-tree details[open]>summary,.shift-inner .unit-tree a[aria-current] { background:#fff3bd; border-radius:6px }
+.shift-inner .unit-tree details>div { padding-left:10px; margin:3px 0 6px 6px; border-left:2px solid #ffd329 }
+.shift-inner .unit-tree :is(a,summary):hover { background:#f4f4f4 }
+.shift-inner .unit-tree>:is(a,details) { border-bottom:1px solid #e8ebee }

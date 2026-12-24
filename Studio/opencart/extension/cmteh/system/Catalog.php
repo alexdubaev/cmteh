@@ -76,6 +76,13 @@ final class Catalog
         }
         $rankParams = [];
         $effectivePrice = $this->effectivePrice();
+        $where .= match ($query['budget'] ?? '') {
+            'under5' => " AND ($effectivePrice) < 5000",
+            '5to25' => " AND ($effectivePrice) >= 5000 AND ($effectivePrice) < 25000",
+            'over25' => " AND ($effectivePrice) >= 25000",
+            'quote' => " AND ($effectivePrice) IS NULL",
+            default => '',
+        };
         [$order, $sortByImage] = match ($query['sort'] ?? '') {
             'price_asc' => ["($effectivePrice) IS NULL, ($effectivePrice) ASC", false],
             'price_desc' => ["($effectivePrice) IS NULL, ($effectivePrice) DESC", false],
@@ -528,7 +535,7 @@ final class Catalog
         $file = $this->privateDir === null ? null : $this->privateDir . '/menu-totals-' . $this->storeId . '.json';
         if ($file !== null && time() - (int) @filemtime($file) < 300) {
             $saved = json_decode((string) @file_get_contents($file), true);
-            if (is_array($saved) && isset($saved['all'], $saved['brand'], $saved['category'])) return $saved;
+            if (is_array($saved) && isset($saved['all'], $saved['brand'], $saved['category'], $saved['pictures'])) return $saved;
         }
         $totals = $this->countMenuTotals();
         if ($file !== null) {
@@ -542,7 +549,7 @@ final class Catalog
 
     private function countMenuTotals(): array
     {
-        $totals = ['all' => 0, 'brand' => [], 'category' => []];
+        $totals = ['all' => 0, 'brand' => [], 'category' => [], 'pictures' => []];
         $brands = $this->run('SELECT b.slug, COUNT(*) ' . $this->publicProductFrom() . ' WHERE ' . $this->publicProduct()
             . ' GROUP BY b.slug')->fetchAll(PDO::FETCH_NUM);
         foreach ($brands as [$brand, $count]) {
@@ -550,7 +557,7 @@ final class Catalog
             if ($brand !== null) $totals['brand'][$brand] = (int) $count;
         }
         $store = $this->storeId;
-        $groups = $this->run('SELECT selected.slug, b.slug, COUNT(DISTINCT p.product_id) ' . $this->publicProductFrom() . '
+        $groups = $this->run('SELECT selected.slug, b.slug, COUNT(DISTINCT p.product_id), MIN(image.uuid) ' . $this->publicProductFrom() . $this->productImageJoin() . '
             JOIN ' . $this->table('product_to_category') . ' member ON member.product_id = p.product_id
             JOIN ' . $this->table('category') . ' assigned ON assigned.category_id = member.category_id AND assigned.status = 1
             JOIN ' . $this->table('category_to_store') . " assigned_store ON assigned_store.category_id = assigned.category_id
@@ -561,7 +568,10 @@ final class Catalog
             JOIN ' . $this->table('cmteh_category') . ' selected ON selected.category_id = assigned_path.path_id
             WHERE ' . $this->publicProduct() . ' AND ' . $this->publicCategoryAncestors('assigned') . '
             GROUP BY selected.slug, b.slug')->fetchAll(PDO::FETCH_NUM);
-        foreach ($groups as [$category, $brand, $count]) $totals['category'][$category][$brand ?? ''] = (int) $count;
+        foreach ($groups as [$category, $brand, $count, $photo]) {
+            $totals['category'][$category][$brand ?? ''] = (int) $count;
+            if ($photo) $totals['pictures'][$category][$brand ?? ''] = $photo;
+        }
 
         return $totals;
     }
@@ -707,8 +717,10 @@ final class Catalog
         $legacy = "CASE WHEN x.price_status='fixed' THEN p.price ELSE NULL END";
         if (!$this->hasInventory()) return $legacy;
         return "CASE WHEN EXISTS (SELECT 1 FROM " . $this->table('cmteh_inventory_product') . " ip WHERE ip.product_id=p.product_id)
-            THEN (SELECT MIN(ib.price) FROM " . $this->table('cmteh_inventory_balance') . " ib JOIN " . $this->table('cmteh_warehouse') . " iw ON iw.warehouse_id=ib.warehouse_id
-                WHERE ib.product_id=p.product_id AND ib.published=1 AND iw.active=1) ELSE ($legacy) END";
+            THEN (SELECT ib.price FROM " . $this->table('cmteh_inventory_balance') . " ib JOIN " . $this->table('cmteh_warehouse') . " iw ON iw.warehouse_id=ib.warehouse_id
+                WHERE ib.product_id=p.product_id AND ib.published=1 AND iw.active=1
+                  AND ib.on_hand > ib.reserved AND ib.price IS NOT NULL
+                ORDER BY ib.warehouse_id LIMIT 1) ELSE ($legacy) END";
     }
 
     private function mergeNativeSpecifications(int $productId, array $items): array

@@ -322,30 +322,71 @@
 .shift-inner #main-content .info-brand .info-plate { flex:none; width:148px; height:64px; padding:10px; border-radius:10px }
 .shift-inner #main-content .info-brand .info-plate img { width:100%; height:44px; object-fit:contain; max-width:120px }
 .shift-inner #main-content .info-brand .info-night + .info-part { padding-top:16px }
-.brand-tools { display:flex; gap:8px 16px; flex-wrap:wrap; align-items:center; margin-bottom:16px }
-.brand-tools .stock-size { margin:0 0 0 auto }
-.brand-tools .stock-size span { margin-right:6px }
-.brand-tools .brand-filter,.brand-tools summary {
-  display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px;
-  font-size:15px; font-weight:600; cursor:pointer; text-decoration:none;
-}
-.brand-tools summary { list-style:none; background:#ffd329; border-radius:24px; padding:0 18px }
-.brand-tools summary::-webkit-details-marker { display:none }
-.brand-tools summary::after { content:''; width:7px; height:7px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg) }
-.brand-tools details[open] summary::after { transform:translateY(2px) rotate(225deg) }
-.brand-tools details[open] { flex-basis:100% }
-.brand-tools details[open] summary { width:fit-content }
-.brand-tools nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:0 18px; max-height:min(38vh,320px); overflow:auto; margin:8px 0; padding:4px }
-.brand-tools nav a { display:flex; align-items:center; min-height:44px; padding-block:8px; font-size:15px; line-height:1.35; border-bottom:1px solid var(--edge); overflow-wrap:anywhere }
-.brand-tools nav a:hover { text-decoration:underline }
 @media(max-width:720px){
   .shift-inner #main-content .info-brand .info-plain .info-head { padding:10px 0 16px; gap:8px }
   .shift-inner #main-content .info-brand .info-plate { width:74px; height:40px; padding:5px }
   .shift-inner #main-content .info-brand .info-plate img { height:30px; max-width:64px }
-  .brand-tools { justify-content:space-between; gap:6px; margin-bottom:10px }
-  .brand-tools .stock-size { width:100%; justify-content:flex-end }
-  .brand-tools .stock-size span { margin-right:auto }
-  .brand-tools .brand-filter,.brand-tools summary { font-size:14px; gap:6px }
-  .brand-tools summary { padding-inline:12px }
-  .brand-tools .brand-filter svg { display:none }
+}
+
+.brand-split { display:grid; grid-template-columns:clamp(240px,19vw,308px) minmax(0,1fr); gap:clamp(18px,2vw,40px) }
+.brand-side { padding-right:16px; border-right:1px solid #dfe3e6; min-width:0 }
+.brand-results { min-width:0 }
+.info-brand .brand-panel h2 { font:700 20px/1.3 var(--font); margin:4px 0 10px }
+.brand-side form { margin-top:22px }
+.brand-side form:first-child { margin-top:0 }
+.brand-panel label { display:grid; gap:6px; margin:12px 0; font:550 14px/1.4 var(--font) }
+.brand-split select,.brand-tools .open-panel { background:#f2f4f5; color:#14161a; padding:0 12px; min-width:0; min-height:44px; font:600 14px/1.2 var(--font); border:none; border-radius:10px }
+.brand-panel select { width:100% }
+.brand-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:16px }
+.brand-tools .stock-size { margin:0 0 0 auto }
+.brand-tools .stock-size span { margin-right:6px }
+.unit-strip,.brand-tools .open-panel,.brand-sort button[hidden] { display:none }
+.brand-sort select { cursor:pointer; border-radius:24px }
+.brand-sheet { width:min(100%,520px); margin:auto auto 0; padding:18px 18px max(22px,env(safe-area-inset-bottom)); max-height:82dvh; border:0; border-radius:20px 20px 0 0; color:#16191b; background:white }
+.brand-sheet::backdrop { background:#0a101877 }
+.brand-sheet>button { float:right; color:#23262a; background:#eef0f2; font-size:14px; padding:10px 14px; border:none; border-radius:20px }
+.brand-sheet .unit-tree { clear:both; max-height:63dvh }
+body:has(.brand-sheet[open]) { overflow:hidden }
+@media(min-width:1181px) {
+ .brand-results .item-table :is(td,th):first-child { width:22% }
+ .brand-results .item-table :is(td,th):nth-child(3) { display:none }
+ .brand-results .item-table :is(td,th):nth-child(4) { width:14% }
+ .brand-results .item-table :is(td,th):nth-child(5) { width:12% }
+ .brand-results .item-table :is(td,th):nth-child(6) { width:146px }
+ .brand-results .item-table :is(td,th):last-child { width:144px }
+ .brand-results .item-table :is(td,th) { padding-inline:6px }
+ .brand-results .item-pic b { font-size:clamp(17px,1.35vw,25px) }
+}
+@media(max-width:900px) {
+ .brand-split { display:block }
+ .brand-side { display:none }
+ .brand-side:has(:target) { display:block; border:0; margin-bottom:16px }
+ .brand-side .brand-panel:not(:target) { display:none }
+ .unit-strip { display:flex; gap:6px; margin:0 -4px 10px; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:none }
+ .unit-strip a { flex:0 0 auto; display:grid; justify-items:center; align-content:center; gap:3px; padding:3px 8px; min-width:78px; max-width:142px; scroll-snap-align:start; text-decoration:none; color:#191b1d; font:600 13px/1.25 var(--font); text-align:center }
+ .unit-strip img { width:56px; height:42px; object-fit:contain; mix-blend-mode:multiply }
+ .brand-tools { gap:5px; margin-bottom:6px }
+ .brand-tools .open-panel { display:flex; align-items:center; justify-content:center; text-decoration:none; flex:1 0 auto; border-radius:24px }
+ .brand-tools .open-panel:first-child { background:#ffd329 }
+ .brand-tools .open-panel,.brand-sort select { font-size:13px; padding-inline:9px }
+ .brand-sort select { width:115px }
+ .brand-tools .stock-size { width:100%; justify-content:flex-end }
+ .brand-tools .stock-size span { margin-right:auto }
+}
+@media(max-width:380px) {
+ .brand-sort select { width:94px; padding-inline:4px }
+ .brand-tools .open-panel,.brand-sort select { font-size:12px; padding-inline:4px }
+ .info-brand .info-night + .info-part#brand-items { padding-top:6px }
+ .unit-strip { margin-bottom:4px }
+ .unit-strip img { height:34px }
+ .brand-sort select { font-size:11px }
+}
+
+@media(max-width:900px) and (max-height:680px) {
+ .brand-tools { display:contents }
+ .brand-results { display:grid; grid-template-columns:auto auto auto; gap:4px }
+ .brand-results > :is(.item-table,.info-pager),.brand-results .stock-size { grid-column:1/-1 }
+ .brand-results .stock-size { grid-row:3; justify-content:center }
+ .brand-results .item-table { grid-row:2 }
+ .brand-sort select { width:100%; max-width:110px }
 }

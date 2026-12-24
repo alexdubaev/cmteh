@@ -14,20 +14,80 @@
 <section class="info-part" id="brand-items"><div class="shell"><h2 class="item-hidden">Детали {{ current.name }}</h2>
   {% if model.products|default([]) %}
     {% set roots = model.facet_categories %}
-    <div class="brand-tools">
+    {% set labels = {
+  "cat-elektricheskoe-oborudovanie": "Электрика",
+  "cat-filtry-i-zhidkosti": "Фильтры",
+  "cat-kabiny": "Кабины",
+  "cat-komplekty-modernizacii-remonta": "Ремкомплекты",
+  "cat-konstrukcii-sistemnye-komponenty": "Конструкции",
+  "cat-krepezh-uplotniteli-rashodnye": "Крепёж",
+  "cat-materialy-dlya-masterskih": "Мастерская",
+  "cat-osnastka-zemleroynyh-orudiy": "Оснастка",
+  "cat-produkciya-cat-reman": "Cat Reman",
+  "cat-shlangi-i-trubki": "Шланги",
+  "cat-silovaya-peredacha": "Трансмиссия",
+  "engine": "Двигатель",
+  "hydraulics": "Гидравлика",
+  "undercarriage": "Ходовая",
+  "jd-detali-uborochnoy-tehniki": "Уборочная техника",
+  "jd-elektrika": "Электрика",
+  "jd-krepezh": "Крепёж",
+  "jd-naveska-i-tyagi": "Навеска",
+  "jd-podshipniki-i-vtulki": "Подшипники",
+  "jd-podveska-i-stabilizatory": "Подвеска",
+  "jd-remni-tsepi-i-shkivy": "Ремни и цепи",
+  "jd-rezhuschiy-apparat": "Режущий аппарат",
+  "jd-rulevoe-upravlenie": "Рулевое",
+  "jd-sistema-ohlazhdeniya-i-vpusk": "Охлаждение",
+  "jd-tormoznaya-sistema": "Тормоза",
+  "jd-transmissiya-i-mosty": "Трансмиссия",
+  "jd-uplotneniya-i-prokladki": "Уплотнения"
+} %}
+    {% if roots %}
+    <nav class="unit-strip" aria-label="Быстрый переход">
+      {% for unit in roots|sort((a,b) => b.matches <=> a.matches) %}
+        {% set picture = model.menu_totals.pictures[unit.slug][current.slug]|default('') %}
+        {% set src = unit.image_url|default('') ?: ui.asset(picture)|trim %}
+        <a href="{{ ui.catalogHref({}, {brand:current.slug,category:unit.slug}) }}" aria-label="{{ unit.title }}">
+        {% if src %}<img src="{{ src }}" width="48" height="42" alt="" loading="lazy">{% endif %}
+        <span>{{ labels[unit.slug]|default(unit.title) }}</span></a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    <div class="brand-split">
+    <aside class="brand-side">
       {% if roots %}
-      <details class="brand-sections">
-        <summary>Категории</summary>
-        <nav aria-label="Категории {{ current.name }}">
-          {% for unit in roots %}<a href="{{ ui.catalogHref({}, {brand: current.slug, category: unit.slug}) }}">{{ unit.title }}</a>{% endfor %}
+      <div class="brand-panel" id="brand-tree">
+        <h2>Категории</h2>
+        <nav class="unit-tree" aria-label="Категории {{ current.name }}">
+          {{ ui.branch(model.branches, '', {brand:current.slug,take:model.limit}, {}) }}
         </nav>
-      </details>
+      </div>
       {% endif %}
-      <a class="brand-filter" href="{{ ui.catalogHref({}, {brand: current.slug}) }}">Фильтры и сортировка{{ part.icon('next') }}</a>
+      <form class="brand-panel" id="brand-options" action="/catalog" method="get">
+        <h2>Фильтры</h2>
+        <input type="hidden" name="brand" value="{{ current.slug }}">
+        <input type="hidden" name="take" value="{{ model.limit }}">
+        {{ ui.prices('') }}
+        <label>Наличие<select name="availability"><option value="">Любое</option><option value="in_stock">В наличии</option><option value="on_request">Под заказ</option></select></label>
+        <label>Тип запчасти<select name="partType"><option value="">Любой</option><option value="original">Оригинал</option><option value="oem">OEM</option><option value="analog">Аналог</option></select></label>
+        <button class="item-btn main">Показать товары</button>
+      </form>
+    </aside>
+    <div class="brand-results">
+    <div class="brand-tools">
+      {% if roots %}<a class="open-panel" href="#brand-tree">Все категории</a>{% endif %}
+      <a class="open-panel" href="#brand-options">Фильтры</a>
+      <form class="brand-sort" action="/catalog" method="get">
+        <input type="hidden" name="brand" value="{{ current.slug }}"><input type="hidden" name="take" value="{{ model.limit }}">
+        <select name="sort" aria-label="Сортировка"><option value="">Сортировка</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option><option value="title">По названию</option></select>
+        <button>Применить</button>
+      </form>
       <div class="stock-size" aria-label="Товаров на странице"><span>На странице</span>{% for n in [12,25,50,100] %}<a aria-current="{{ model.limit == n ? 'true':'false' }}" href="{{ model.collection_path }}{{ n == 12 ? '' : '?take=' ~ n }}#brand-items">{{ n }}</a>{% endfor %}</div>
     </div>
     {{ goods.table(model.products|map(product => {product: product, kinds: []}), {}, assets) }}
     {{ part.pager(model.collection_path, model.page, pages, model.limit) }}
+    </div></div>
   {% else %}<div class="info-rest"><div><b>Подбор запчастей {{ current.name }}</b><p>Пришлите артикулы или фото детали. Мы проверим, можно ли её заказать и сколько будет стоить поставка.</p></div><a class="item-btn" href="/parts-list">Отправить список или фото</a></div>{% endif %}
   {% if intro %}<p class="info-after">{{ intro }}</p>{% endif %}
   {% if site.brand_business_text|default('') %}<p class="info-after">{{ site.brand_business_text }}</p>{% endif %}
