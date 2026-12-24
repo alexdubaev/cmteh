@@ -76,14 +76,14 @@
     </aside>
     <div class="brand-results">
     <div class="brand-tools">
-      {% if roots %}<a class="open-panel" href="#brand-tree">Все категории</a>{% endif %}
+      {% if roots %}<a class="open-panel" href="#brand-tree">Категории</a>{% endif %}
       <a class="open-panel" href="#brand-options">Фильтры</a>
       <form class="brand-sort" action="/catalog" method="get">
         <input type="hidden" name="brand" value="{{ current.slug }}"><input type="hidden" name="take" value="{{ model.limit }}">
         <select name="sort" aria-label="Сортировка"><option value="">Сортировка</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option><option value="title">По названию</option></select>
         <button>Применить</button>
       </form>
-      <div class="stock-size" aria-label="Товаров на странице"><span>На странице</span>{% for n in [12,25,50,100] %}<a aria-current="{{ model.limit == n ? 'true':'false' }}" href="{{ model.collection_path }}{{ n == 12 ? '' : '?take=' ~ n }}#brand-items">{{ n }}</a>{% endfor %}</div>
+      {{ ui.pageSize(model.collection_path ~ '#brand-items',12,model.limit) }}
     </div>
     {{ goods.table(model.products|map(product => {product: product, kinds: []}), {}, assets) }}
     {{ part.pager(model.collection_path, model.page, pages, model.limit) }}

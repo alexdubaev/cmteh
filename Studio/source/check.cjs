@@ -185,7 +185,7 @@ run(async b=>{
   await p.locator('#selection .maker-tabs a[href*="maker=john-deere"]').click();
   await p.waitForSelector('[data-preview="john-deere"]');
   assert.equal(await p.locator('[data-preview="john-deere"] .product-card:visible').count(),6);
-  await p.locator('#selection .stock-size a').getByText('25',{exact:true}).click();
+  await p.locator('#selection .stock-size select').selectOption('25');
   await p.waitForURL(/take=25/);
   assert.equal(await p.locator('[data-preview="john-deere"] .product-card').count(),25);
   await p.locator('#selection .stock-links a').first().click();
