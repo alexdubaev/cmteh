@@ -286,25 +286,27 @@ final class StorefrontSeo
             'additionalProperty' => $specifications,
         ]);
 
-        $price = $product['price'];
-        $currency = $product['currency'] ?? '';
-        if ($product['price_status'] === 'fixed' && (is_int($price) || is_float($price))
-            && is_finite((float) $price) && $price >= 0 && preg_match('/^[A-Z]{3}$/D', $currency)) {
+        $managed = !empty($product['inventory_managed']);
+        $rows = $managed ? ($product['offers'] ?? []) : (($product['price_status'] ?? '') === 'fixed' ? [$product] : []);
+        $offers = [];
+        foreach ($rows as $row) {
+            $price = $row['price'] ?? null;
+            $currency = $row['currency'] ?? '';
+            if ($managed && ($row['availability_status'] ?? '') !== 'in_stock') continue;
+            if ($managed && is_string($price) && preg_match('/^[0-9]+(?:[.][0-9]{1,2})?$/D', $price)) $price = (float)$price;
+            if ((!is_int($price) && !is_float($price)) || !is_finite((float)$price) || $price < 0
+                || !preg_match('/^[A-Z]{3}$/D', $currency)) continue;
             $offer = [
-                '@type' => 'Offer', '@id' => $url . '#offer', 'url' => $url,
-                'priceCurrency' => $currency, 'price' => $price,
+                '@type' => 'Offer', '@id' => $url . '#offer' . (count($rows) > 1 ? '-' . count($offers) : ''),
+                'url' => $url, 'priceCurrency' => $currency, 'price' => $price,
             ];
-            $availability = match ($product['availability_status']) {
-                'in_stock' => 'InStock',
-                'out_of_stock' => 'OutOfStock',
-                default => null,
+            $availability = match ($row['availability_status'] ?? '') {
+                'in_stock' => 'InStock', 'out_of_stock' => 'OutOfStock', default => null,
             };
-            if ($availability !== null) {
-                $offer['availability'] = self::CONTEXT . '/' . $availability;
-            }
-            $entity['offers'] = $offer;
+            if ($availability !== null) $offer['availability'] = self::CONTEXT . '/' . $availability;
+            $offers[] = $offer;
         }
-
+        if ($offers) $entity['offers'] = count($offers) === 1 ? $offers[0] : $offers;
         return $entity;
     }
 
