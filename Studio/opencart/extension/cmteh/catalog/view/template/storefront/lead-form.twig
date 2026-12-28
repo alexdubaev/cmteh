@@ -4,7 +4,7 @@
 <form class="lead-form panel" action="/api/lead" method="post" novalidate data-lead="{{ leadType }}" aria-busy="false">
   <h2{% if compact %} id="quick-dialog-title"{% endif %}>{{ compact ? 'Короткое обращение' : (rfq ? 'Данные для ответа' : 'Написать нам') }}</h2>
   {% if compact and showQuickProduct|default(false) %}<p class="form-hint" data-v2-quick-context hidden>Артикул: <strong></strong></p>{% endif %}
-  {% if compact %}<p class="form-hint">Оставьте имя и телефон, а комментарий добавьте при необходимости. Для заявки с выбранными товарами откройте <a href="/request">корзину</a>.</p>{% endif %}
+  {% if compact %}<p class="form-hint">Оставьте имя и телефон, а комментарий добавьте при необходимости. {% if not showQuickProduct|default(false) %} Для заявки с товарами откройте <a href="/request">корзину</a>.{% endif %}</p>{% endif %}
   <p class="form-hint">* Обязательные поля{% if rfq and site.request_form_hint|default('') %}. {{ site.request_form_hint }}{% endif %}</p>
   <label{% if compact %} hidden{% endif %}>Компания<input name="company" autocomplete="organization" maxlength="255" placeholder="ООО «Пример»"></label>
   <label>Контактное лицо *<input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Имя" aria-describedby="{{ leadType }}-name-error"><span id="{{ leadType }}-name-error" class="field-error" hidden></span></label>

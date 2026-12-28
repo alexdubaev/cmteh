@@ -399,3 +399,9 @@ body:has(.brand-sheet[open]) { overflow:hidden }
  .shift-inner #main-content .info .info-index+.info-part .info-marks strong { height:36px; font-size:17px }
  .shift-inner #main-content .info .info-index+.info-part .info-marks img { max-width:100%; max-height:34px }
 }
+
+.shift-inner .info .company-file { display:flex; align-items:center; min-height:46px; margin-top:10px; text-underline-offset:4px }
+.shift-inner .info .pickup-link { color:var(--spot); text-underline-offset:4px }
+.shift-inner .info .info-prose { max-width:74ch; margin-inline:auto }
+.shift-inner .info .info-prose h2:not(:first-child) { margin-top:1.55em }
+.shift-inner .info :is(#pickup,#contact-form) { scroll-margin-block:20px 96px }

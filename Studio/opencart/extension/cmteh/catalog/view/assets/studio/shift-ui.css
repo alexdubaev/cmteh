@@ -230,3 +230,11 @@ body.shift-inner .page-shell .catalog-toolbar-right select[name=take] {
  .studio.shift #selection .maker-tabs a { scroll-snap-align:start }
  .studio.shift #selection .shelf-options { margin-block:8px 12px }
 }
+
+body:not(.shift) .shift-service { display:none }
+.studio.shift :is(.part-picture,.product-art) img[src$="part-placeholder.svg"] { object-fit:contain; padding:8%; background:#f7f8f9 }
+.studio.shift .request-line .order-thumb { float:left; width:52px; height:52px; margin:0 12px 6px 0; object-fit:contain; border-radius:8px; background:white }
+.studio.shift .request-line .cart-price-label { font-variant-numeric:tabular-nums }
+.studio.shift :is(#cart-order,#list-quote,#write-us,[data-entry]) { scroll-margin-block:16px 94px }
+.studio.shift .mobile-actions .mobile-action-request span { white-space:normal; line-height:1.15; text-align:center }
+@media(max-width:480px) { .studio.shift .request-line .order-thumb { width:42px; height:42px; margin-right:8px } }

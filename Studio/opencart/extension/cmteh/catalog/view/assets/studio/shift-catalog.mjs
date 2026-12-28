@@ -1,26 +1,20 @@
-import { bindProductActions } from '../storefront.mjs?v=20261224-1';
+import { bindProductActions } from '../storefront.mjs?v=20261228-1';
 import { setupCatalogView } from '../evolution.js?v=12';
 
-const units = new Set(['engine','hydraulics','transmission','filters','fuel','cooling','attachments','electrical','bearings','seals','belts']);
 const main = document.querySelector('main');
 let pending;
 
 function prepareCards(root) {
   for (const grid of root.querySelectorAll('.catalog-grid, .collection-page > .product-grid')) {
     grid.classList.add('shift-grid');
-    for (const fallback of grid.querySelectorAll('.brand-fallback')) {
-      const art = fallback.parentElement;
-      art.classList.add('brand-picture');
-      art.replaceChildren(fallback.content);
-    }
-    for (const art of grid.querySelectorAll('.product-art-empty[data-unit]')) {
-      if (!units.has(art.dataset.unit)) continue;
-      const illustration = document.createElement('span');
-      illustration.className = 'pic part-' + art.dataset.unit;
-      const caption = document.createElement('small');
-      caption.textContent = 'Иллюстрация узла';
-      art.title = art.dataset.unitTitle + ' · ' + caption.textContent;
-      art.replaceChildren(illustration, caption);
+    for (const art of grid.querySelectorAll('.product-art-empty')) {
+      const placeholder = document.createElement('img');
+      placeholder.src = '/extension/cmteh/catalog/view/assets/studio/part-placeholder.svg';
+      placeholder.alt = 'Фото пока нет';
+      placeholder.loading = 'lazy';
+      art.replaceChildren(placeholder);
+      art.classList.remove('product-art-empty');
+      art.closest('.product-card')?.classList.remove('product-card-no-photo');
     }
     const labels = document.createElement('div');
     labels.className = 'shift-columns';

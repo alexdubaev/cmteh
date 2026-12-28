@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="СМ ТЕХНО · фото пока нет">
+ <defs>
+  <path id="tooth" d="M73 33l2-9h10l2 9" fill="#40474d"/>
+  <g id="quarter"><use href="#tooth"/><use href="#tooth" transform="rotate(22.5 80 80)"/><use href="#tooth" transform="rotate(45 80 80)"/><use href="#tooth" transform="rotate(67.5 80 80)"/></g>
+ </defs>
+ <g fill="none" stroke="#c4cbd0" stroke-width="1.5">
+  <circle cx="80" cy="80" r="63" stroke-dasharray="2 5"/>
+  <path d="M5 80h24m102 0h24M80 5v24m0 102v24"/>
+ </g>
+ <use href="#quarter"/><use href="#quarter" transform="rotate(90 80 80)"/><use href="#quarter" transform="rotate(180 80 80)"/><use href="#quarter" transform="rotate(270 80 80)"/>
+ <circle cx="80" cy="80" r="49" fill="#40474d"/>
+ <circle cx="80" cy="80" r="42" fill="#f8f9fa"/>
+ <circle cx="80" cy="80" r="36" fill="#ffd229"/>
+ <path fill="#191c1e" transform="skewX(-11) translate(15.6)" d="M77 69l-6 5a8 8 0 1 0 0 12l6 5a16 16 0 1 1 0-22M79 65h9l6 13 6-13h9v30h-8V80l-7 13-7-13v15h-8Z"/>
+</svg>

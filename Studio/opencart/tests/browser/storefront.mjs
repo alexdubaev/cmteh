@@ -315,7 +315,7 @@ try {
   await scenario("Недоступный модуль заявки → объяснение в короткой форме и контакты", async (page) => {
     await page.route((url) => url.pathname.endsWith('/request.mjs'), (route) => route.abort());
     await page.goto("/");
-    await page.getByRole("link", { name: "Запрос", exact: true }).click();
+    await page.getByRole("link", { name: "Подбор запчасти", exact: true }).click();
     const dialog = page.getByRole("dialog");
     assert.equal(await dialog.getByRole("button", { name: "Отправить запрос" }).isDisabled(), true);
     assert.match(await dialog.getByRole("status").filter({ visible: true }).allTextContents().then((messages) => messages.join(" ")), /Форма подготавливается/);
@@ -402,7 +402,7 @@ try {
     await page.setViewportSize({ width: 390, height: 664 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    const trigger = page.getByRole("link", { name: "Запрос", exact: true });
+    const trigger = page.getByRole("link", { name: "Подбор запчасти", exact: true });
     const dialog = page.getByRole("dialog");
     for (const close of [() => page.keyboard.press("Escape"), () => dialog.locator("[data-close-quick]").click()]) {
       await trigger.click();
@@ -412,7 +412,7 @@ try {
       await dialog.waitFor({ state: "hidden" });
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       assert.equal(await trigger.evaluate((link) => document.activeElement === link), true,
-        "После закрытия невалидной формы фокус должен вернуться на видимую ссылку Запрос");
+        "После закрытия невалидной формы фокус должен вернуться на видимую ссылку подбора");
       assert.equal(await page.locator(".mobile-actions").evaluate((bar) => getComputedStyle(bar).visibility), "visible");
     }
     // A real click proves that the restored bottom action remains reachable.
@@ -420,12 +420,12 @@ try {
     assert.equal(await dialog.isVisible(), true);
   });
 
-  await scenario("Короткий запрос со страницы корзины сохраняет корзину", async (page) => {
+  await scenario("Оформление из корзины и запрос по артикулу сохраняют позиции", async (page) => {
     await page.addInitScript(() => localStorage.setItem("smtechno-request", JSON.stringify([
       { article: "RE568158", title: "Тестовая позиция", brand: "John Deere", quantity: 2 },
     ])));
     await page.goto("/");
-    const homeTrigger = page.getByRole("link", { name: "Запрос", exact: true });
+    const homeTrigger = page.getByRole("link", { name: "Подбор запчасти", exact: true });
     await homeTrigger.click();
     const homeDialog = page.getByRole("dialog");
     await homeDialog.getByLabel("Контактное лицо").waitFor();
@@ -433,7 +433,12 @@ try {
     assert.equal(await homeDialog.getByText(/Форма подготавливается/).isVisible(), false);
     await page.keyboard.press("Escape");
     await page.goto("/request");
-    const trigger = page.getByRole("link", { name: "Запрос", exact: true });
+    await page.getByRole("link", { name: "К оформлению", exact: true }).click();
+    assert.equal(await page.getByRole("dialog").isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.lead), "request");
+    assert.equal(await page.locator(".request-line").count(), 1);
+    await page.goto("/product/jd-re568158");
+    const trigger = page.getByRole("link", { name: "Запрос по детали", exact: true });
     await trigger.click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Контактное лицо").fill("Короткий тест");
@@ -457,13 +462,15 @@ try {
     const lead = response.request().postDataJSON();
     assert.equal(lead.intent, "quick");
     assert.deepEqual(lead.request_items, []);
-    assert.match(lead.page_url, /\/request(?:\?|$)/);
+    assert.match(lead.page_url, /\/product\/jd-re568158(?:\?|$)/);
+    assert.match(lead.message, /Артикул: RE568158/);
     await dialog.getByText(/Запрос принят/).waitFor();
+    await page.goto("/request");
     assert.equal(await page.locator(".request-line").count(), 1);
     assert.equal((await storage(page)).length, 1);
   });
 
-  await scenario("Закрытие короткой формы не перекрывает отправку на контактах", async (page) => {
+  await scenario("Нижняя кнопка открывает форму контактов без перекрытий", async (page) => {
     await page.setViewportSize({ width: 390, height: 664 });
     await page.goto("/contacts");
     const submit = page.locator('main .lead-form button[type="submit"]');
@@ -472,20 +479,17 @@ try {
     await page.waitForFunction(() => window.scrollY > 360 && document.querySelector("[data-back-to-top]").hidden);
     const before = await submit.boundingBox();
     assert.ok(before.y >= 0 && before.y + before.height <= 664);
-    await page.getByRole("link", { name: "Запрос", exact: true }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: "Отправить запрос" }).scrollIntoViewIfNeeded();
-    // Allow the native observer to report the dialog submit entering the viewport.
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.getByRole("link", { name: "Написать нам", exact: true }).click();
+    assert.equal(await page.getByRole("dialog").isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.lead), "contact");
+    await submit.evaluate((button) => window.scrollTo({ top: window.scrollY + button.getBoundingClientRect().bottom - 588, behavior: "instant" }));
+    await page.waitForFunction(() => document.querySelector("[data-back-to-top]").hidden);
     const after = await submit.boundingBox();
     assert.ok(after.y >= 0 && after.y + after.height <= 664);
     const floating = await backToTop.boundingBox();
     const overlaps = floating && floating.x < after.x + after.width && floating.x + floating.width > after.x
       && floating.y < after.y + after.height && floating.y + floating.height > after.y;
-    assert.equal(Boolean(overlaps), false, "Наверх перекрывает видимую отправку после Escape: " + JSON.stringify({ submit: after, backToTop: floating }));
+    assert.equal(Boolean(overlaps), false, "Наверх перекрывает видимую отправку на странице контактов: " + JSON.stringify({ submit: after, backToTop: floating }));
     assert.equal(await backToTop.isVisible(), false);
   });
 } finally {

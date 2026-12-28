@@ -55,6 +55,7 @@ async function addProduct({currentTarget: button}) {
     if (result.overflow) {
       temporaryFeedback(button, "Корзина заполнена", "Достигнут лимит 100 позиций.");
     } else {
+      if (shift) window.cmtehGoal?.("add_to_cart");
       temporaryFeedback(button, "В корзине ✓", article + ": добавлено в корзину");
       return true;
     }
@@ -152,6 +153,39 @@ document.querySelector("[data-reload]")?.addEventListener("click", () => locatio
 
 const quickDialog = document.querySelector("[data-quick-dialog]");
 let quickTrigger;
+const shift = document.body.matches(".studio.shift");
+const action = mobileActions?.querySelector(".mobile-action-request");
+if (shift && action) {
+  const caption = action.querySelector("span");
+  const order = document.querySelector("form[data-lead=request]");
+  const contact = document.querySelector("#contact-form form");
+  const quote = document.querySelector("#list-quote");
+  if (order || quote || contact) {
+    // Stay on the current form: quick enquiries never carry a cart or a list.
+    action.removeAttribute("data-open-quick");
+    const form = order || quote || contact;
+    if (!form.id) form.id = order ? "cart-order" : "write-us";
+    function syncAction() {
+      const empty = order && !readCart().length;
+      action.href = empty ? "/catalog" : "#" + form.id;
+      caption.textContent = empty ? "В каталог" : order ? "К оформлению" : contact ? "Написать нам" : "К заявке";
+    }
+    syncAction();
+    if (order) onCartChange(syncAction);
+    action.addEventListener("click", event => {
+      if (order && !readCart().length) return;
+      event.preventDefault();
+      const target = quote && !quote.querySelector("[data-again]") &&
+        document.querySelector("[data-ready]")?.hidden && document.querySelector("[data-raw]")?.hidden
+        ? document.querySelector("[data-entry]") : form;
+      target.tabIndex = -1;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"start",behavior:"instant"});
+    });
+  } else {
+    caption.textContent = document.querySelector(".item-sku") ? "Запрос по детали" : "Подбор запчасти";
+  }
+}
 for (const trigger of document.querySelectorAll("[data-open-quick]")) {
   trigger.addEventListener("click", (event) => {
     if (!quickDialog?.showModal) return;
@@ -288,14 +322,13 @@ function setupSearch() {
       : "Цена по запросу";
     const imagePath = [product.main_image_card, product.main_image_url].find(path =>
       typeof path === "string" && /^\/(?:image|api\/assets)\//.test(path));
-    if (imagePath || /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(product.main_image)) {
-      const photo = document.createElement("img");
-      photo.alt = "";
-      photo.width = photo.height = 52;
-      photo.src = imagePath || "/api/assets/" + product.main_image;
-      photo.addEventListener("error", () => photo.remove());
-      option.prepend(photo);
-    }
+    const fallback = "/extension/cmteh/catalog/view/assets/studio/part-placeholder.svg";
+    const original = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(product.main_image);
+    const photo = document.createElement("img");
+    photo.alt = "";
+    photo.width = photo.height = 52;
+    photo.src = imagePath || (original ? "/api/assets/" + product.main_image : fallback);
+    option.prepend(photo);
     text.prepend(code);
     text.append(price);
     if (!unique || !product.id || !product.sku || articleKey(product.sku) !== articleKey(input.value)

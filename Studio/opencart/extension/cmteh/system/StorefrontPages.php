@@ -53,7 +53,7 @@ final class StorefrontPages
             if ((!in_array($slug, self::INFO, true) && self::reserved($slug)) || !self::slug($slug)) {
                 return null;
             }
-            $page = $this->catalog->content('page', $slug);
+            $page = $this->catalog->content('page', $slug) ?? StorefrontCopy::servicePage($slug);
             return $page === null ? null : ['page', $page];
         }
         if (count($parts) !== 2 || !self::slug($parts[1])) {

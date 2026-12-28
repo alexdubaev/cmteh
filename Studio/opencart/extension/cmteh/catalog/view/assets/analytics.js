@@ -26,7 +26,7 @@
   }
 
   // Goals reach Yandex Metrika only. Parameters must never carry personal data.
-  const goals = new Set(['search', 'add_to_cart', 'lead_sent', 'quote_sent', 'file_sent', 'tel_click', 'mail_click']);
+  const goals = new Set(['search', 'add_to_cart', 'lead_sent', 'quote_sent', 'file_sent', 'tel_click', 'mail_click', 'requisites_download', 'search_empty']);
   const previousPage = document.referrer;
   window.cmtehGoal = function cmtehGoal(name, params) {
     if (!counterId || !goals.has(name)) return;
@@ -38,6 +38,8 @@
     } catch { /* Analytics must never break the page. */ }
   };
 
+  if (location.pathname === '/catalog' && new URLSearchParams(location.search).get('q') &&
+      document.querySelector('.catalog-content .empty-state')) window.cmtehGoal('search_empty');
   const anchorGoal = { 'tel:': 'tel_click', 'mailto:': 'mail_click' };
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -46,9 +48,10 @@
       const scheme = (link.getAttribute('href') || '').trim().slice(0, 7).toLowerCase();
       const name = scheme.startsWith('tel:') ? anchorGoal['tel:'] : scheme.startsWith('mailto:') ? anchorGoal['mailto:'] : '';
       if (name) window.cmtehGoal(name);
+      if (link.hasAttribute('data-company-file')) window.cmtehGoal('requisites_download');
     }
     const add = target?.closest('[data-add-article]');
-    if (add && !add.disabled) window.cmtehGoal('add_to_cart');
+    if (add && !document.body.matches('.studio.shift') && !add.disabled) window.cmtehGoal('add_to_cart');
   }, true);
   document.addEventListener('submit', (event) => {
     const form = event.target;

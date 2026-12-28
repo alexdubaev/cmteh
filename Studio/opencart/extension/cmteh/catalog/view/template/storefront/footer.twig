@@ -11,6 +11,7 @@
     {% if footerNav %}
       <div>{% if site.footer_sections_title|default('') %}<strong>{{ site.footer_sections_title }}</strong>{% endif %}
         {% for item in footerNav %}{{ ui.nav(item) }}{% endfor %}
+        {% if studio == 'shift' %}<a href="/warranty" class="shift-service">Гарантия и возврат</a>{% endif %}
       </div>
     {% endif %}
     {% if site.footer_contacts_title|default('') or site.email|default('') or tel or site.address|default('') or site.working_hours|default('') %}
