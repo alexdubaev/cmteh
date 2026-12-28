@@ -11,7 +11,12 @@ final class ClientReceipt
         $id = $data['public_id'];
         if (!preg_match('/^[a-f0-9-]{36}$/D',$id)) throw new \RuntimeException();
         $title = "Заявка СМТ-$number принята";
-        $msg = SmtpMailer::headers($settings,$to,$title,"cmteh-$kind-ack-$id",$settings['from']);
+        $site = $settings['site'] ?? [];
+        $email = $site['email'] ?? null;
+        try { $email = SmtpMailer::email($email); } catch (\InvalidArgumentException) { $email = $settings['from']; }
+        $phone = $site['phone'] ?? '';
+        $tel = $phone ? CatalogInput::phoneHref($phone) : null;
+        $msg = SmtpMailer::headers($settings,$to,$title,"cmteh-$kind-ack-$id",$email);
         [$parts,$partial] = ReceiptParts::read($data);
         $intro = 'Спасибо за заявку! Проверим наличие, цены и сроки поставки и свяжемся с вами.';
         $footer = 'Если хотите изменить заявку, ответьте на это письмо.';
@@ -36,8 +41,10 @@ final class ClientReceipt
             $html .= '</table>';
         }
         if ($note!=='') { $text .= "\n$note\n"; $html .= '<p>'.$note.'</p>'; }
-        $text .= "\n$footer\nСМ ТЕХНО\n+7 (911) 921-22-14\ninfo@cmteh.ru";
-        $html .= '<p>'.$footer.'</p><a style="color:#202226;font-weight:bold" href="tel:+79119212214">+7 (911) 921-22-14</a><br><a style="color:#202226" href="mailto:info@cmteh.ru">info@cmteh.ru</a></div></div></body></html>';
+        $text .= "\n$footer\nСМ ТЕХНО\n".($tel ? "$phone\n" : '').$email;
+        $html .= '<p>'.$footer.'</p>'
+            .($tel ? '<a style="color:#202226;font-weight:bold" href="'.htmlspecialchars($tel).'">'.htmlspecialchars($phone).'</a><br>' : '')
+            .'<a style="color:#202226" href="mailto:'.htmlspecialchars($email).'">'.htmlspecialchars($email).'</a></div></div></body></html>';
         $alt="receipt-$id";
         $msg .= "Content-Type: multipart/alternative; boundary=\"$alt\"\r\n\r\n";
         foreach (['plain'=>$text,'html'=>$html] as $type=>$body) {

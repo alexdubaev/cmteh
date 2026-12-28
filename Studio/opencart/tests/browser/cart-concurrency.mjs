@@ -52,7 +52,23 @@ try {
   await form.getByLabel('Контактное лицо').fill('Проверка количества');
   await form.getByLabel('Телефон').fill('+70000000000');
   await form.locator('[name=consent]').check();
-  await first.route('**/api/lead', route => route.fulfill({ json: { id: 'synthetic-cart', replayed: false } }));
+  await second.goto('/request');
+  const other = second.locator('form[data-lead="request"]');
+  await other.getByLabel('Контактное лицо').fill('Проверка количества');
+  await other.getByLabel('Телефон').fill('+70000000000');
+  await other.locator('[name=consent]').check();
+  const submissions = [];
+  let releasePost;
+  const pending = new Promise(resolve => { releasePost = resolve; });
+  await context.route('**/api/lead', async route => {
+    submissions.push(route.request().postDataJSON());
+    if (submissions.length === 1) {
+      await pending;
+      return route.abort('failed');
+    }
+    if (submissions.length === 2 || submissions.length > 3) return route.abort('failed');
+    return route.fulfill({ json: { id: 'synthetic-cart', replayed: true, number: 'СМТ-123', terms_changed: true } });
+  });
   const sent = first.waitForRequest(request => new URL(request.url()).pathname === '/api/lead' && request.method() === 'POST');
   const releaseQuantity = await holdCart(second);
   try {
@@ -64,6 +80,89 @@ try {
   assert.equal((await sent).postDataJSON().request_items[0].quantity, 4,
     'A submission after a queued increment must send the new quantity.');
   console.log('PASS RFQ sends the cart after its queued quantity update');
+  const submitOther = other.getByRole('button', { name: 'Отправить заявку' });
+  try {
+    await submitOther.click();
+    await other.getByText(/уже отправляется в другой вкладке/).waitFor();
+    assert.equal(submissions.length, 1, 'Only one tab can submit a cart at a time.');
+  } finally {
+    releasePost();
+  }
+  await form.locator('[data-lead-result][role="alert"]').waitFor();
+  await other.getByLabel('Телефон').fill('+70000000001');
+  await submitOther.click();
+  await other.locator('[data-lead-result][role="alert"]').waitFor();
+  assert.notEqual(submissions[0].request_key, submissions[1].request_key);
+  await other.getByLabel('Телефон').fill('+70000000000');
+  await submitOther.click();
+  await other.getByText(/Цена или наличие изменились/).waitFor();
+  assert.equal(submissions.length, 3);
+  assert.equal(submissions[0].request_key, submissions[2].request_key);
+  assert.deepEqual(await read(first), []);
+  console.log('PASS lost receipts retain independent keys across contact changes and tabs');
+
+  await first.goto(product);
+  await first.locator('[data-add-article="RE568158"]').first().click();
+  await expect.poll(() => read(first)).toEqual([{ article: 'RE568158', quantity: 1 }]);
+  await Promise.all([first, second].map(async (page) => {
+    await page.goto('/request');
+    await page.evaluate(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
+    const request = page.locator('form[data-lead="request"]');
+    await request.getByLabel('Контактное лицо').fill('Без Web Locks');
+    await request.getByLabel('Телефон').fill('+70000000000');
+    await request.locator('[name=consent]').check();
+  }));
+  await Promise.all([form, other].map(async request => {
+    await request.getByRole('button', { name: 'Отправить заявку' }).click();
+    await request.locator('[data-lead-result][role="alert"]').waitFor();
+  }));
+  assert.equal(submissions.length, 5);
+  assert.equal(submissions[3].request_key, submissions[4].request_key);
+  console.log('PASS two tabs without Web Locks allocate the same key atomically');
+
+  const quotes = [];
+  let loseReceipt = true;
+  await context.route('**/api/quote', route => {
+    quotes.push(route.request().postDataJSON());
+    if (loseReceipt) return route.abort('failed');
+    return route.fulfill({ json: { id: '659ac372-ee39-4eb6-abfc-43de44925a01', number: 'СМТ-124', replayed: true } });
+  });
+  const sendQuote = async page => {
+    await page.locator('[data-quote] button[type=submit]').click();
+    await page.locator(loseReceipt ? '[data-quote-alert]:visible' : '[data-again]').waitFor();
+  };
+  for (const kind of ['text', 'file']) {
+    const fillQuote = async page => {
+      await page.goto('/parts-list');
+      await page.locator('#list-text:enabled').waitFor();
+      await page.evaluate(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
+      if (kind === 'file') {
+        await page.locator('#list-file').setInputFiles({ name: 'parts.csv', mimeType: 'text/csv', buffer: Buffer.from('RE568158;2\n') });
+        await page.locator('.list-table tbody tr').first().waitFor();
+      } else await page.locator('#list-text').fill('RE568158;2');
+      const quote = page.locator('[data-quote]');
+      await quote.locator('[name=name]').fill('Проверка расценки');
+      await quote.locator('[name=phone]').fill('+70000000000');
+      await quote.locator('[name=consent]').check();
+    };
+    const start = quotes.length;
+    loseReceipt = true;
+    await Promise.all([first, second].map(fillQuote));
+    await Promise.all([first, second].map(sendQuote));
+    loseReceipt = false;
+    await sendQuote(first);
+    await sendQuote(second);
+    assert.equal(quotes.length, start + 4);
+    assert.equal(quotes[start].input_kind, kind);
+    assert.equal(new Set(quotes.slice(start).map(x => x.request_key)).size, 1);
+    await first.reload();
+    await first.locator('#list-text:enabled').waitFor();
+    assert.equal(await first.locator('[data-quote] [name=name]').inputValue(), '');
+    await fillQuote(first);
+    await sendQuote(first);
+    assert.notEqual(quotes.at(-1).request_key, quotes[start].request_key);
+    console.log('PASS two-tab quote, retry, draft cleanup and new submission:', kind);
+  }
 } finally {
   await browser.close();
 }

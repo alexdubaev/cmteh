@@ -52,6 +52,12 @@ def main() -> None:
         with ZipFile(package) as archive:
             extension_hash = hashlib.sha256(archive.read("cmteh.ocmod.zip")).hexdigest()
             upstream_hash = hashlib.sha256(archive.read("opencart-4.1.0.4.zip")).hexdigest()
+            vendor_hash = hashlib.sha256(archive.read("setup/vendor.zip")).hexdigest()
+            require(vendor_hash == sha256(runtime.directory / "vendor.zip") == archive.read("setup/vendor.sha256").decode().strip(),
+                    "Installed dependencies differ from the approved Composer tree.")
+            for entry in archive.namelist():
+                if entry.startswith("operations/"):
+                    require(archive.read(entry) == (ROOT.parent / entry).read_bytes(), "Operational CLI mismatch.")
         require(extension_hash == sha256(runtime.directory / "cmteh.ocmod.zip")
                 and upstream_hash == sha256(upstream), "The installed input differs from the candidate archive.")
         print("PASS: the native installation used the candidate's OpenCart and extension bytes", flush=True)
@@ -89,7 +95,7 @@ def main() -> None:
         php = runtime.docker("exec", "-T", "web", "php", "--version", capture=True).stdout.splitlines()[0]
         mysql = runtime.docker("exec", "-T", "db", "mysqld", "--version", capture=True).stdout.strip()
         data = {"local_gate": "PASS", "origin": runtime.origin, "opencart": "4.1.0.4",
-                "php": php, "mysql": mysql, "upstream_sha256": upstream_hash, "extension_sha256": extension_hash,
+                "php": php, "mysql": mysql, "upstream_sha256": upstream_hash, "vendor_sha256": vendor_hash, "extension_sha256": extension_hash,
                 "candidate": package.name, "sha256": sha256(package),
                 "imports": {"demo": demo, "media": media}, "staging": "NOT RUN", "production": "NOT RUN"}
         (evidence / "release.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

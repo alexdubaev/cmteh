@@ -23,6 +23,11 @@ final class LeadOutbox
         }
     }
 
+    public function recover(): array
+    {
+        return $this->process(null, 0);
+    }
+
     /**
      * Sends due manager letters (`{table}_outbox`) and client acknowledgements (`{table}_ack`).
      * The transport receives ['kind' => manager_lead|client_ack, 'lead' => Lead::find() + public_id].
@@ -30,6 +35,11 @@ final class LeadOutbox
      * @return array{busy: bool, sent: int, retry: int, failed: int}
      */
     public function run(callable $send, int $limit = 5): array
+    {
+        return $this->process($send, $limit);
+    }
+
+    private function process(?callable $send, int $limit): array
     {
         $table = $this->prefix . 'cmteh_lead';
         $database = $this->pdo->query('SELECT DATABASE()')->fetchColumn();
@@ -56,13 +66,16 @@ final class LeadOutbox
                 if ($kind === LeadMail::CLIENT_ACK && !$this->exists($queue)) {
                     continue;
                 }
+                $counts['failed'] += $this->pdo->exec("UPDATE {$queue} SET status='failed'
+                    WHERE status='retry' AND last_error='smtp_unconfirmed' AND available_at<=UTC_TIMESTAMP()");
+                if ($send === null) { continue; }
                 $jobs = $this->pdo->query("SELECT o.lead_id, o.attempts, l.public_id
                     FROM {$queue} o INNER JOIN {$table} l ON l.lead_id = o.lead_id
-                    WHERE o.status IN ('pending', 'retry') AND o.available_at <= UTC_TIMESTAMP()
+                    WHERE o.status IN ('pending', 'retry') AND COALESCE(o.last_error,'') <> 'smtp_unconfirmed' AND o.available_at <= UTC_TIMESTAMP()
                     ORDER BY o.available_at, o.lead_id LIMIT $limit")->fetchAll(PDO::FETCH_ASSOC);
                 $claim = $this->pdo->prepare("UPDATE {$queue}
                     SET attempts = ?, status = ?, available_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? SECOND),
-                        last_error = 'delivery_not_confirmed'
+                        last_error = 'smtp_unconfirmed'
                     WHERE lead_id = ?");
                 $sent = $this->pdo->prepare("UPDATE {$queue}
                     SET status = 'sent', sent_at = UTC_TIMESTAMP(), last_error = NULL WHERE lead_id = ?");
@@ -86,6 +99,10 @@ final class LeadOutbox
                         }
                         $send(['kind' => $kind, 'lead' => $lead]);
                     } catch (Throwable $error) {
+                        if ($error instanceof SmtpUnconfirmed) $status = 'failed';
+                        $reason = $error instanceof SmtpUnconfirmed ? 'smtp_unconfirmed' : 'delivery_not_confirmed';
+                        $this->pdo->prepare("UPDATE {$queue} SET status=?,last_error=? WHERE lead_id=?")
+                            ->execute([$status,$reason,$job['lead_id']]);
                         $counts[$status]++;
                         continue;
                     }
@@ -138,7 +155,7 @@ final class LeadOutbox
         foreach (['cmteh_lead_outbox', 'cmteh_lead_ack'] as $suffix) {
             if ($this->exists($this->prefix . $suffix)) {
                 $total += $this->pdo->exec("UPDATE {$this->prefix}{$suffix}
-                    SET status = 'retry', attempts = 0, available_at = UTC_TIMESTAMP(), last_error = NULL WHERE status = 'failed'");
+                    SET status = 'retry', attempts = 0, available_at = UTC_TIMESTAMP(), last_error = NULL WHERE status = 'failed' AND COALESCE(last_error,'') <> 'smtp_unconfirmed'");
             }
         }
 

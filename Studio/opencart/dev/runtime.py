@@ -20,7 +20,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, HTTPCookieProcesso
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "packaging"))
-from build import build
+from build import build, vendor_archive
 
 
 class LocalRedirects(HTTPRedirectHandler):
@@ -161,6 +161,7 @@ class LocalOpenCart:
 
     def start(self, upstream: Path, refresh: bool) -> None:
         archive = build(upstream.resolve(), self.directory, extension_only=True)
+        shutil.copyfile(vendor_archive(), self.directory / "vendor.zip")
         runtime_upstream = self.directory / "opencart-4.1.0.4.zip"
         if upstream.resolve() != runtime_upstream:
             shutil.copyfile(upstream, runtime_upstream)

@@ -14,7 +14,7 @@
 </div>
 {% endautoescape %}{% endmacro %}
 {% macro requisites(rows) %}{% autoescape 'html' %}
-<dl class="info-rows">{% for row in rows %}<div><dt>{{ row[0] }}</dt><dd>{{ row[1]|replace({'-': '‑'}) }}</dd><button class="info-take" type="button" data-take="{{ row[1] }}" aria-label="Скопировать: {{ row[0] }}">{{ _self.icon('copy') }}</button></div>{% endfor %}</dl>
+<dl class="info-rows">{% for row in rows %}<div><dt>{{ row[0] }}</dt><dd>{{ row[1]|replace({'-': '‑'}) }}</dd><dd><button class="info-take" type="button" data-take="{{ row[1] }}" aria-label="Скопировать: {{ row[0] }}">{{ _self.icon('copy') }}</button></dd></div>{% endfor %}</dl>
 {% endautoescape %}{% endmacro %}
 {% macro takeAll(rows, label, main = false) %}{% autoescape 'html' %}<button class="item-btn{{ main ? ' main' }}" type="button" data-take="{{ rows|map(row => row[0] ~ ': ' ~ row[1])|join('\n') }}">{{ _self.icon('copy') }}{{ label }}</button>{% endautoescape %}{% endmacro %}
 {% macro pager(path, current, pages, take = 0) %}{% autoescape 'html' %}

@@ -108,6 +108,9 @@ final class LeadInput
         if ($intent === 'quick') {
             $data[1]['intent'] = 'quick';
         }
+        if (property_exists($body, 'shown_terms')) {
+            $data[1]['shown_terms'] = self::shownTerms($body->shown_terms, $body->request_items ?? []);
+        }
         // Optional fields (MK-12) are appended only when present, keeping earlier fingerprints unchanged.
         $city = self::field($body, 'delivery_city', 100);
         if ($city !== null) {
@@ -123,6 +126,39 @@ final class LeadInput
         }
 
         return $data;
+    }
+
+    /** Browser observations only. Never use these values for pricing or stock decisions. */
+    private static function shownTerms(mixed $values, array $items): array
+    {
+        $error = 'Обновите корзину и проверьте условия по товарам.';
+        if (!is_array($values) || count($values) !== count($items)) {
+            throw new InvalidArgumentException($error);
+        }
+        $terms = [];
+        foreach ($values as $index => $value) {
+            if ($value === null) continue;
+            if (!$value instanceof stdClass || !isset($items[$index]->product_id) || isset($items[$index]->offer_id)
+                || !is_string($value->shown_at ?? null)
+                || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/D', $value->shown_at)
+                || !in_array($value->availability_status ?? null, ['in_stock', 'on_request', 'out_of_stock'], true)
+                || !property_exists($value, 'price')) {
+                throw new InvalidArgumentException($error);
+            }
+            $price = $value->price;
+            if ($price !== null && ((!is_int($price) && !is_float($price)) || !is_finite($price)
+                || $price < 0 || $price > 9999999999999.99
+                || !is_string($value->currency ?? null) || !preg_match('/^[A-Z]{3}$/D', $value->currency))) {
+                throw new InvalidArgumentException($error);
+            }
+            $terms[$index] = [
+                'shown_at' => $value->shown_at,
+                'price' => $price === null ? null : number_format($price, 2, '.', ''),
+                'currency' => $price === null ? '' : $value->currency,
+                'availability_status' => $value->availability_status,
+            ];
+        }
+        return $terms;
     }
 
     /** Explicit operation; legacy parse and its fingerprint property order stay unchanged. */

@@ -84,8 +84,26 @@
   <div class="border rounded p-2 mb-2" data-collection-row>
     <div class="row">
     {% for key, label in columns %}
-      <div class="col-md mb-2"><label class="form-label d-block">{{ label|escape }}
-        {% if options[key] is defined %}
+      <div class="col-md mb-2">
+        {% if name == 'relations' and key == 'source_id' %}
+          <label class="form-label d-block">Артикул, OEM, название или ID
+            <input type="search" class="form-control" data-relation-search maxlength="160" autocomplete="off">
+          </label>
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" data-relation-page="1">Найти</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-relation-prev hidden>Назад</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-relation-next hidden>Далее</button>
+          </div>
+          <div class="form-text mb-2" role="status" data-relation-status></div>
+        {% endif %}
+        <label class="form-label d-block">{{ label|escape }}
+        {% if name == 'relations' and key == 'source_id' %}
+          {% set selected = row.source_id|default('') %}
+          <select class="form-select" name="relations[{{ index }}][source_id]" data-column="source_id" required>
+            <option value="">Выберите товар</option>
+            {% if selected != '' %}<option value="{{ selected|escape }}" selected>{{ options.source_id[selected]|default(selected)|escape }}</option>{% endif %}
+          </select>
+        {% elseif options[key] is defined %}
           <select class="form-select" name="{{ name }}[{{ index }}][{{ key }}]" data-column="{{ key }}">
             {% for value, text in options[key] %}<option value="{{ value|escape }}"{% if value ~ '' == row[key]|default('') ~ '' %} selected{% endif %}>{{ text|escape }}</option>{% endfor %}
           </select>
@@ -423,6 +441,71 @@
           items: Array.from(section.querySelector('[data-editor-items]').children, item => values(item, 'data-item-field'))
         }));
         event.formData.set('sections_json', JSON.stringify(rows));
+      }
+    });
+    function clearRelationResults(row) {
+      const select = row.querySelector('[data-column="source_id"]');
+      const selected = select.selectedOptions[0];
+      select.replaceChildren(select.options[0]);
+      if (selected?.value) select.add(selected);
+      select.value = selected?.value || '';
+      row.querySelector('[data-relation-prev]').hidden = true;
+      row.querySelector('[data-relation-next]').hidden = true;
+      row.querySelector('[data-relation-status]').textContent = '';
+    }
+
+    form.addEventListener('input', event => {
+      if (!event.target.matches('[data-relation-search]')) return;
+      const row = event.target.closest('[data-collection-row]');
+      row.lookup?.abort();
+      clearRelationResults(row);
+    });
+    form.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || !event.target.matches('[data-relation-search]')) return;
+      event.preventDefault();
+      event.target.closest('[data-collection-row]').querySelector('[data-relation-page="1"]').click();
+    });
+    form.addEventListener('click', async event => {
+      const button = event.target.closest('[data-relation-page]');
+      if (!button) return;
+      const row = button.closest('[data-collection-row]');
+      const input = row.querySelector('[data-relation-search]');
+      const status = row.querySelector('[data-relation-status]');
+      const select = row.querySelector('[data-column="source_id"]');
+      const page = Number(button.dataset.relationPage);
+      row.lookup?.abort();
+      clearRelationResults(row);
+      if (!input.value.trim()) {
+        status.textContent = 'Введите артикул, OEM, название или ID товара.';
+        input.focus();
+        return;
+      }
+      const {signal} = row.lookup = new AbortController();
+      status.textContent = 'Ищем товары…';
+      const url = new URL(location.href);
+      url.searchParams.set('relation_query', input.value.trim());
+      url.searchParams.set('relation_page', page);
+      try {
+        const response = await fetch(url, {signal});
+        if (!response.ok) throw new Error();
+        const {items, more} = await response.json();
+        if (signal.aborted || !row.isConnected) return;
+        if (!Array.isArray(items)) throw new Error();
+        for (const item of items) {
+          if (item.id !== select.value) select.add(new Option(item.label, item.id));
+        }
+        const prev = row.querySelector('[data-relation-prev]');
+        const next = row.querySelector('[data-relation-next]');
+        prev.hidden = page <= 1;
+        next.hidden = !more;
+        prev.dataset.relationPage = page - 1;
+        next.dataset.relationPage = page + 1;
+        status.textContent = items.length
+          ? `Страница ${page}. Выберите товар из списка ниже.`
+          : 'Товары не найдены. Проверьте запрос.';
+        if (items.length) select.focus();
+      } catch {
+        if (!signal.aborted) status.textContent = 'Поиск недоступен. Повторите попытку.';
       }
     });
     function reindexCollections() {

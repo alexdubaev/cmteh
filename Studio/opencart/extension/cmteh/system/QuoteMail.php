@@ -4,6 +4,7 @@ namespace Cmteh;
 use InvalidArgumentException;
 use RuntimeException;
 require_once __DIR__ . '/SmtpMailer.php';
+require_once __DIR__ . '/QuoteAttachment.php';
 
 /** Quote letters through the shared SMTP configuration (ADR 0009); recipients come only from lead-smtp.json. */
 final class QuoteMail
@@ -75,6 +76,15 @@ final class QuoteMail
     {
         $settings = SmtpMailer::settings($settings); $deliver = SmtpMailer::deliver($settings);
         return static function (array $quote) use ($settings, $deliver): void {
+            if (($quote['mail_kind'] ?? self::MANAGER) === self::MANAGER && $quote['input_kind'] === 'file') {
+                $verdict = QuoteAttachment::inspect(['file_hash'=>$quote['file_hash']] + $quote['attachment']);
+                if ($verdict !== 'clean') {
+                    $quote['input_kind'] = 'text';
+                    $quote['list_text'] = $verdict === 'table' ? $quote['attachment']['bytes']
+                        : "Файл в карантине. Проверьте оригинал из админки до открытия.";
+                    unset($quote['attachment']);
+                }
+            }
             ['to' => $to, 'message' => $message] = self::compose($quote, $settings);
             $deliver($to, $message);
         };

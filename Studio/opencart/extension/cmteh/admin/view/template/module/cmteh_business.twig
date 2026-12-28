@@ -1,5 +1,6 @@
 {{ header }}{{ column_left }}
 <div id="content">
+{% if mail_notices %}<div class="alert alert-warning mx-3 mt-3" role="status">{% for notice in mail_notices %}<div>{{ notice|e }}</div>{% endfor %}</div>{% endif %}
   <div class="page-header"><div class="container-fluid"><h1>{{ heading_title|escape }}</h1></div></div>
   <div class="container-fluid">
     <nav class="d-flex gap-2 overflow-auto mb-3 pb-1" aria-label="Обращения">{% for link in navigation %}<a class="btn btn-outline-primary d-flex align-items-center flex-shrink-0" style="white-space:nowrap;min-height:44px" href="{{ link.href }}">{{ link.name|escape }}</a>{% endfor %}</nav>

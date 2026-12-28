@@ -194,7 +194,7 @@ def main():
         "title": "Фильтр масляный", "brand": "John Deere", "price": 3200, "currency": "RUB",
         "price_status": "fixed", "inventory_managed": False}
     photos, _ = request(path + "&photos=1")
-    assert set(json.loads(photos)["data"]["mock-11"]) == set(prices["mock-11"]) | {"main_image", "main_image_card", "main_image_url"}
+    assert set(json.loads(photos)["data"]["mock-11"]) == set(prices["mock-11"]) | {"main_image", "main_image_card", "main_image_url", "availability_status"}
     request("/api/product-prices?ids=mock-11", 400)
     request("/api/product-prices?" + urlencode([("ids[]", "mock-11")] * 101), 400)
     request(path, 405, method="POST")

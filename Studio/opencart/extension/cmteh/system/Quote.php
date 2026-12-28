@@ -147,7 +147,7 @@ final class Quote
     {
         $t = $this->table;
         $stmt = $this->pdo->prepare("SELECT q.public_id,q.name,q.phone,q.email,q.message,q.page_url,q.input_kind,q.list_text,
-            q.filename,q.mime,q.file_hash,q.file_size,q.attachment_deleted_at,q.consent_at,q.policy_version,q.created_at,o.status,o.attempts,o.available_at,o.sent_at
+            q.filename,q.mime,q.file_hash,q.file_size,q.attachment_deleted_at,q.consent_at,q.policy_version,q.created_at,o.status,o.attempts,o.available_at,o.sent_at,o.last_error
             FROM {$t} q JOIN {$t}_outbox o ON o.quote_id=q.quote_id WHERE q.public_id=?");
         $stmt->execute([$publicId]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -203,7 +203,7 @@ final class Quote
         $t = $this->table;
         $stmt = $this->pdo->prepare("UPDATE {$t}_outbox o JOIN {$t} q ON q.quote_id=o.quote_id
             SET o.status='retry',o.attempts=0,o.available_at=UTC_TIMESTAMP(),o.last_error=NULL
-            WHERE q.public_id=? AND o.status='failed' AND q.attachment_deleted_at IS NULL");
+            WHERE q.public_id=? AND o.status='failed' AND COALESCE(o.last_error,'')<>'smtp_unconfirmed' AND q.attachment_deleted_at IS NULL");
         $stmt->execute([$publicId]); return $stmt->rowCount() === 1;
     }
 
