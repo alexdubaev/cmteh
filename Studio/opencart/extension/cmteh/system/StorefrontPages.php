@@ -150,22 +150,24 @@ final class StorefrontPages
 
         if (in_array($page, ['home', 'category', 'brand'], true)) {
             $facets = $page === 'brand' ? 'categories' : 'brands';
-            $scope = $page === 'home' ? [] : [$page => $record['slug']];
-            $key = $page === 'brand' ? 'category' : 'brand';
             // Keep the number of lookups bounded when stores add more manufacturers.
             if ($page === 'brand') {
                 foreach ($model['categories'] as $idx => $category) {
                     $model['categories'][$idx]['matches'] = $model['menu_totals']['category'][$category['slug']][$record['slug']] ?? 0;
                 }
+            } elseif ($page === 'category') {
+                $matches = $model['menu_totals']['category'][$record['slug']] ?? [];
+                foreach ($model['brands'] as $idx => $brand) {
+                    $model['brands'][$idx]['matches'] = $matches[$brand['slug']] ?? 0;
+                }
             } elseif (count($model[$facets]) <= 16) {
-                foreach ($model[$facets] as $idx => $facet) {
-                    $preview = $this->catalog->products(
-                        $scope + [$key => $facet['slug'], 'limit' => $page === 'home' ? 6 : 1]
-                    );
-                    $model[$facets][$idx]['matches'] = $preview['total'];
-                    if ($page === 'home') {
-                        $model['by_brand'][$facet['slug']] = array_map(StorefrontCopy::product(...), $preview['products']);
-                    }
+                $totals = $this->catalog->brandTotals();
+                foreach ($model['brands'] as $idx => $brand) {
+                    $slug = $brand['slug'];
+                    $count = $totals[$slug] ?? 0;
+                    $model['brands'][$idx]['matches'] = $count;
+                    $model['by_brand'][$slug] = $count ? array_map(StorefrontCopy::product(...),
+                        $this->catalog->products(['brand' => $slug, 'limit' => 6], false)['products']) : [];
                 }
             }
         }
@@ -229,6 +231,10 @@ final class StorefrontPages
                         $meta['description'] = 'Запчасти ' . $name . ' для спецтехники: поиск по артикулу'
                             . (($model['total'] ?? 0) > 0 ? ', в каталоге ' . $model['total'] . ' ' . self::positions((int) $model['total']) : '')
                             . '. Отправьте артикул и количество для расчёта.';
+                    }
+                    if (!$model['total'] && empty($record['seo_title']) && empty($record['seo_description'])) {
+                        $meta['title'] = 'Запчасти ' . $name . ' под заказ с доставкой по России';
+                        $meta['description'] = 'Подбор запчастей ' . $name . ' по артикулу, модели или фотографии. Расчёт цены с НДС и срока поставки. Самовывоз в Санкт-Петербурге, доставка по России.';
                     }
                 } else {
                     $meta['title'] = ($record['seo_title'] ?? '') ?: (($record['h1'] ?? '') ?: $name);

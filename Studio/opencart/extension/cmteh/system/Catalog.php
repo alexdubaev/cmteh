@@ -51,6 +51,17 @@ final class Catalog
         CatalogSchema::migrate($this->pdo, $this->prefix);
     }
 
+    // Public hubs include direct assignments and the published subtrees below.
+    private const HUBS = [
+        'filters' => ['cat-filtry', 'cat-filtry-dvigatelya', 'cat-filtry-gidravlicheskoy-sistemy-i-korobki-peredach',
+            'cat-vozdushnye-filtry', 'cat-maslyanye-filtry-dvigatelya-i-komponenty', 'cat-setchatye-filtry'],
+        'cooling' => ['cat-sistema-ohlazhdeniya', 'cat-sistemy-ohlazhdeniya', 'cat-radiatory-i-komponenty', 'jd-sistema-ohlazhdeniya-i-vpusk'],
+        'fuel' => ['cat-toplivnaya-sistema', 'cat-toplivnye-forsunki', 'cat-toplivnye-nasosy', 'cat-klapany-toplivnoy-sistemy'],
+        'attachments' => ['cat-zubya-kovsha-i-perehodniki', 'cat-zubya-kovsha', 'cat-bokovye-rezcy-kovsha',
+            'cat-rezhuschie-kromki-i-zaschita-kromki-kovsha', 'cat-rezhuschie-kromki-otvala', 'jd-naveska-i-tyagi'],
+        'transmission' => ['cat-korobki-peredach', 'cat-mosty-i-komponenty', 'cat-privodnye-valy-i-sharniry', 'jd-transmissiya-i-mosty'],
+    ];
+
     public function products(array $query, bool $includeTotal = true): array
     {
         $limit = max(1, min(100, (int) ($query['limit'] ?? 12)));
@@ -100,19 +111,22 @@ final class Catalog
         $serverVersion = (string) $this->pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
         $useWindow = $includeTotal && stripos($serverVersion, 'mariadb') === false
             && version_compare($serverVersion, '8.0.0', '>=');
-        return Database::readSnapshot($this->pdo, function () use ($result, $where, $params, $hits, $hitParams, $rankParams, $limit, $offset, $order, $sortByImage, $includeTotal, $useWindow): array {
+        // MySQL 5.7 has no window functions. Read its count on this connection before any other SQL.
+        $calc = $includeTotal && str_starts_with($serverVersion, '5.7.');
+        return Database::readSnapshot($this->pdo, function () use ($calc, $result, $where, $params, $hits, $hitParams, $rankParams, $limit, $offset, $order, $sortByImage, $includeTotal, $useWindow): array {
             $publicFrom = $this->publicProductFrom($hits);
             $filterParams = array_merge($hitParams, $params);
             // One pass ranks the page and counts the listing (COUNT OVER) instead of a second full join for the total.
             // Only ids and ranking columns are sorted; descriptions and media are loaded after pagination.
             $rankFrom = $publicFrom . ($sortByImage ? $this->productImageJoin() : '');
-            $ranked = $this->run('SELECT ' . ($hits !== null ? 'STRAIGHT_JOIN ' : '') . 'p.product_id'
+            $ranked = $this->run('SELECT ' . ($hits !== null ? 'STRAIGHT_JOIN ' : '') . ($calc ? 'SQL_CALC_FOUND_ROWS ' : '') . 'p.product_id'
                 . ($useWindow ? ', COUNT(*) OVER () AS listing_total' : '')
                 . " $rankFrom WHERE $where ORDER BY $order, p.product_id LIMIT $limit OFFSET $offset",
                 array_merge($filterParams, $rankParams))->fetchAll(PDO::FETCH_ASSOC);
             if ($includeTotal) {
-                $result['total'] = $ranked && $useWindow ? (int) $ranked[0]['listing_total']
-                    : (!$ranked && $offset === 0 ? 0 : (int) $this->run("SELECT COUNT(*) $publicFrom WHERE $where", $filterParams)->fetchColumn());
+                $result['total'] = $calc ? (int)$this->pdo->query('SELECT FOUND_ROWS()')->fetchColumn()
+                    : ($ranked && $useWindow ? (int) $ranked[0]['listing_total']
+                    : (!$ranked && $offset === 0 ? 0 : (int) $this->run("SELECT COUNT(*) $publicFrom WHERE $where", $filterParams)->fetchColumn()));
             }
             $ids = array_map('intval', array_column($ranked, 'product_id'));
             if (!$ids) return $result;
@@ -485,6 +499,8 @@ final class Catalog
         }
         if (is_string($query['category'] ?? null) && $query['category'] !== '') {
             $store = $this->storeId;
+            $slugs = [$query['category'], ...(self::HUBS[$query['category']] ?? [])];
+            $marks = implode(',', array_fill(0, count($slugs), '?'));
             // Semi-join: MySQL materialises the category members once instead of probing every catalogue row.
             $where[] = 'p.product_id IN (
                 SELECT member.product_id FROM ' . $this->table('product_to_category') . ' member
@@ -495,9 +511,9 @@ final class Catalog
                     AND assigned_map.published_at <= UTC_TIMESTAMP()
                 JOIN ' . $this->table('category_path') . ' assigned_path ON assigned_path.category_id = assigned.category_id
                 JOIN ' . $this->table('cmteh_category') . ' selected ON selected.category_id = assigned_path.path_id
-                WHERE selected.slug = ? AND ' . $this->publicCategoryAncestors('assigned') . '
+                WHERE selected.slug IN (' . $marks . ') AND ' . $this->publicCategoryAncestors('assigned') . '
             )';
-            $params[] = $query['category'];
+            array_push($params, ...$slugs);
         }
         if ($needle !== '') {
             $where[] = '(x.product_id IN (
@@ -532,7 +548,7 @@ final class Catalog
      */
     public function menuTotals(): array
     {
-        $file = $this->privateDir === null ? null : $this->privateDir . '/menu-totals-' . $this->storeId . '.json';
+        $file = $this->privateDir === null ? null : $this->privateDir . '/menu-totals-hubs-v1-' . $this->storeId . '.json';
         if ($file !== null && time() - (int) @filemtime($file) < 300) {
             $saved = json_decode((string) @file_get_contents($file), true);
             if (is_array($saved) && isset($saved['all'], $saved['brand'], $saved['category'], $saved['pictures'])) return $saved;
@@ -557,6 +573,15 @@ final class Catalog
             if ($brand !== null) $totals['brand'][$brand] = (int) $count;
         }
         $store = $this->storeId;
+        // Count distinct products after expansion so overlapping subtrees never inflate totals.
+        $map = $this->table('cmteh_category');
+        $sources = ["SELECT category_id, slug FROM $map"];
+        $bindings = [];
+        foreach (self::HUBS as $hub => $members) {
+            $marks = implode(',', array_fill(0, count($members), '?'));
+            $sources[] = "SELECT category_id, ? AS slug FROM $map WHERE slug IN ($marks)";
+            array_push($bindings, $hub, ...$members);
+        }
         $groups = $this->run('SELECT selected.slug, b.slug, COUNT(DISTINCT p.product_id), MIN(image.uuid) ' . $this->publicProductFrom() . $this->productImageJoin() . '
             JOIN ' . $this->table('product_to_category') . ' member ON member.product_id = p.product_id
             JOIN ' . $this->table('category') . ' assigned ON assigned.category_id = member.category_id AND assigned.status = 1
@@ -565,9 +590,9 @@ final class Catalog
             JOIN " . $this->table('cmteh_category') . ' assigned_map ON assigned_map.category_id = assigned.category_id
                 AND assigned_map.published_at <= UTC_TIMESTAMP()
             JOIN ' . $this->table('category_path') . ' assigned_path ON assigned_path.category_id = assigned.category_id
-            JOIN ' . $this->table('cmteh_category') . ' selected ON selected.category_id = assigned_path.path_id
+            JOIN (' . implode(' UNION ALL ', $sources) . ') selected ON selected.category_id = assigned_path.path_id
             WHERE ' . $this->publicProduct() . ' AND ' . $this->publicCategoryAncestors('assigned') . '
-            GROUP BY selected.slug, b.slug')->fetchAll(PDO::FETCH_NUM);
+            GROUP BY selected.slug, b.slug', $bindings)->fetchAll(PDO::FETCH_NUM);
         foreach ($groups as [$category, $brand, $count, $photo]) {
             $totals['category'][$category][$brand ?? ''] = (int) $count;
             if ($photo) $totals['pictures'][$category][$brand ?? ''] = $photo;
