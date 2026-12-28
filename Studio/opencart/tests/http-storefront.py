@@ -10,7 +10,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree
 
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
-SYSTEM = {"/", "/catalog", "/brands", "/articles", "/delivery", "/payment", "/about", "/contacts"}
+SYSTEM = {"/", "/catalog", "/brands", "/articles", "/delivery", "/payment", "/about", "/contacts", "/warranty"}
 BRANDS = "caterpillar komatsu volvo hitachi jcb doosan john-deere cnh claas perkins sany"
 CATEGORIES = "filters engine cooling hydraulics attachments undercarriage fuel transmission"
 PRODUCTS = (
@@ -193,6 +193,8 @@ def main():
     assert prices["mock-11"] == {"id": "mock-11", "sku": "RE568158", "slug": "jd-re568158",
         "title": "Фильтр масляный", "brand": "John Deere", "price": 3200, "currency": "RUB",
         "price_status": "fixed", "inventory_managed": False}
+    photos, _ = request(path + "&photos=1")
+    assert set(json.loads(photos)["data"]["mock-11"]) == set(prices["mock-11"]) | {"main_image", "main_image_card", "main_image_url"}
     request("/api/product-prices?ids=mock-11", 400)
     request("/api/product-prices?" + urlencode([("ids[]", "mock-11")] * 101), 400)
     request(path, 405, method="POST")

@@ -27,13 +27,25 @@
       {% if site.working_hours|default('') and site.working_hours|lower != 'уточняется' %}<p>Режим работы: {{ site.working_hours }}</p>{% endif %}
       {% if site.messengers|default('') and site.messengers|lower != 'уточняется' %}<p>Мессенджеры: {{ site.messengers }}</p>{% endif %}
     {% endif %}
+    {% if slug == 'contacts' %}<p>Самовывоз со склада · пн–пт, 09:00–17:30 (мск). <a class="pickup-link" href="#pickup">Как проехать</a></p>{% endif %}
     {% if content.intro|default('') %}<p>{{ content.intro }}</p>{% endif %}
     {% if ctaUrl and content.button_text|default('') %}<a class="item-btn main info-gap" href="{{ ctaUrl }}">{{ content.button_text }}</a>{% endif %}
   </div>
-  {% if slug == 'contacts' %}<div class="info-card">{% include templates ~ 'lead-form.twig' with {leadType: 'contact'} %}</div>
-  {% elseif card %}<section class="info-card"><h2>Реквизиты</h2>{{ part.requisites(requisites) }}{{ part.takeAll(requisites, 'Скопировать всё', true) }}</section>{% endif %}
+  {% if slug == 'contacts' %}<div class="info-card" id="contact-form">{% include templates ~ 'lead-form.twig' with {leadType: 'contact'} %}</div>
+  {% elseif card %}<section class="info-card"><h2>Реквизиты</h2>{{ part.requisites(requisites) }}{{ part.takeAll(requisites, 'Скопировать всё', true) }}<a class="info-link company-file" href="/download/company" download="CMTEH.pdf" data-company-file>Скачать реквизиты (PDF)</a></section>{% endif %}
   </div>
 </div></section>
+{% if slug == 'delivery' %}
+  <section class="info-part"><div class="shell info-duo">
+    <div><h2>Самовывоз со склада</h2><p class="info-lead">По рабочим дням с понедельника по пятницу, с 09:00 до 17:30 по московскому времени.</p>
+    <p class="info-after">Когда заказ будет собран, менеджер сообщит, что за ним можно приехать.</p></div>
+    <div><h2>Адрес склада</h2><p class="info-lead">{{ site.legal_address|default(address) }}</p>
+    <div class="info-acts"><a class="item-btn" href="https://yandex.ru/maps/?rtext=~{{ site.legal_address|default(address)|split(', литера')|first|url_encode }}&amp;rtt=auto" target="_blank" rel="noopener noreferrer">Построить маршрут</a></div></div>
+  </div></section>
+{% elseif slug == 'payment' %}
+  <section class="info-part"><div class="shell info-duo"><div><h2>Цены и НДС</h2><p class="info-lead">Цены на сайте включают НДС 22%. В счёте сумма налога указана отдельно.</p></div>
+  <div><h2>Закрывающие документы</h2><p class="info-lead">По каждой поставке предоставляем полный комплект закрывающих документов. Для выставления счёта направьте реквизиты организации на <a href="mailto:info@cmteh.ru">info@cmteh.ru</a>.</p></div></div></section>
+{% endif %}
 {% if slug == 'about' %}
   {% set intro = sections|filter(section => section.section_type|default('') == 'columns' and section.items|default([]) and not section.items|filter(item => item.url|default('') starts with '/brand/'))|first %}
   {% set sections = sections|filter(section => section != intro) %}
@@ -48,15 +60,15 @@
 {% if slug == 'contacts' and (address or requisites or officeMap) %}
   {% set full = requisites|merge(site.legal_address|default('') ? [['Юр. адрес', site.legal_address]] : []) %}
   <section class="info-part"><div class="shell info-duo info-spot">
-  {% if address or officeMap %}<div class="info-where">
-    {% if address %}<h2>{{ addressTitle }}</h2><p class="info-place">{{ address|replace({'-': '‑'}) }}</p><div class="info-acts"><a class="item-btn" href="https://yandex.ru/maps/?text={{ address|split(', литера')|first|url_encode }}" target="_blank" rel="noopener noreferrer">Открыть на карте</a><button class="item-btn" type="button" data-take="{{ address }}">{{ part.icon('copy') }}Скопировать адрес</button></div>
+  {% if address or officeMap %}<div class="info-where" id="pickup">
+    {% if address %}<h2>Склад и самовывоз</h2><p>Понедельник — пятница, 09:00–17:30 (мск). Приезжайте после подтверждения готовности заказа.</p><p class="info-place">{{ address|replace({'-': '‑'}) }}</p><div class="info-acts"><a class="item-btn" href="https://yandex.ru/maps/?text={{ address|split(', литера')|first|url_encode }}" target="_blank" rel="noopener noreferrer">Открыть на карте</a><button class="item-btn" type="button" data-take="{{ address }}">{{ part.icon('copy') }}Скопировать адрес</button></div>
     {% endif %}
     {% if officeMap %}
       {% if not office %}<h2>Офис на карте</h2>{% if not address and site.city|default('') %}<p class="info-place">{{ site.city }}</p>{% endif %}{% endif %}
       <div class="info-map"><iframe title="Офис на Яндекс Картах" src="{{ officeMap }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups" allowfullscreen></iframe></div>
     {% endif %}
   </div>{% endif %}
-  {% if requisites %}<div><h2>Реквизиты</h2>{{ part.requisites(full) }}<p class="info-after">{{ part.takeAll(full, 'Скопировать все реквизиты') }}</p></div>{% endif %}
+  {% if requisites %}<div><h2>Реквизиты</h2>{{ part.requisites(full) }}<p class="info-after">{{ part.takeAll(full, 'Скопировать все реквизиты') }}<a class="info-link company-file" href="/download/company" download="CMTEH.pdf" data-company-file>Скачать реквизиты (PDF)</a></p></div>{% endif %}
   </div></section>
 {% endif %}
 </div>

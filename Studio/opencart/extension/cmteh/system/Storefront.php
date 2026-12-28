@@ -156,6 +156,18 @@ final class Storefront
                 $this->icon($path);
                 return;
             }
+            if ($path === '/download/company') {
+                $pdf = file_get_contents(__DIR__ . '/../catalog/view/assets/studio/cmteh-company.pdf');
+                if ($pdf === false) {
+                    $this->renderError(404);
+                    return;
+                }
+                $this->send(200, 'application/pdf', $pdf, [
+                    'Content-Disposition' => 'attachment; filename="CMTEH.pdf"',
+                    'X-Robots-Tag' => 'noindex',
+                ], self::FILE_CACHE);
+                return;
+            }
             if ($path === '/llms.txt') {
                 $this->send(200, 'text/plain; charset=utf-8', $this->llms(), [], self::FILE_CACHE);
                 return;
@@ -189,10 +201,12 @@ final class Storefront
                     $this->json(400, ['error'=>'Проверьте список товаров.']);
                     return;
                 }
+                $withPhotos = ($params['photos'] ?? null) === '1';
                 $data = $path === '/api/warehouse-offers'
                     ? $this->catalog()->publicWarehouseOffers($ids)
                     : (object) array_map(static fn(array $product): array => array_intersect_key($product, array_flip([
                         'id', 'sku', 'title', 'slug', 'brand', 'price', 'currency', 'price_status', 'inventory_managed',
+                        ...($withPhotos ? ['main_image', 'main_image_card', 'main_image_url'] : []),
                     ])), $this->catalog()->selectedProducts($ids));
                 $this->json(200, ['data' => $data], cache: 'no-store');
                 return;
@@ -730,7 +744,7 @@ final class Storefront
         $lines[] = '## Разделы';
         $sections = [
             '/catalog' => 'Каталог запчастей с поиском по артикулу', '/brands' => 'Бренды', '/parts-list' => 'Проценка списка или файла артикулов',
-            '/request' => 'Заявка', '/delivery' => 'Доставка', '/payment' => 'Оплата', '/about' => 'О компании',
+            '/warranty' => 'Гарантия и возврат запчастей', '/request' => 'Заявка', '/delivery' => 'Доставка', '/payment' => 'Оплата', '/about' => 'О компании',
             '/contacts' => 'Контакты и реквизиты', '/articles' => 'Статьи', '/privacy' => 'Политика обработки персональных данных',
         ];
         foreach ($sections as $path => $label) {

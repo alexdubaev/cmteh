@@ -17,6 +17,8 @@
    <a class="part-picture" href="{{ href }}" tabindex="-1" aria-hidden="true">
     {% if photo %}
       <img src="{{ photo }}" alt="{{ product.title }}" width="480" height="360" loading="lazy" decoding="async">
+    {% elseif studio == 'shift' %}
+      <img src="{{ assets }}studio/part-placeholder.svg" alt="Фото пока нет" width="160" height="160" loading="lazy">
     {% else %}
       {{ ui.noPhoto(22) }}<span>Без фото</span>
     {% endif %}

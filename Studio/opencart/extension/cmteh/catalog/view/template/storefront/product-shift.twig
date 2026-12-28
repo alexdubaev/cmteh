@@ -31,7 +31,7 @@
     {% set specs = specs|merge([{name: item.name, value: item.value ~ (item.unit|default('') ? ' ' ~ item.unit : '')}]) %}
   {% endif %}
 {% endfor %}
-<div class="item product-detail">
+<div class="item product-detail" data-v2-quick-article="{{ product.sku }}">
   <div class="item-night">
     <div class="shell">
       <nav class="item-path" aria-label="Хлебные крошки">{% import templates ~ 'ui.twig' as crumbs %}{{ crumbs.trail(model.trail) }}</nav>
@@ -56,7 +56,7 @@
               {% for image in photos|slice(0, 8) %}<button type="button" data-view="{{ loop.index0 }}" aria-label="Фото {{ loop.index }}" aria-pressed="{{ loop.first ? 'true' : 'false' }}"><img src="{{ image.card }}" data-page="{{ image.page }}" data-full="{{ image.url }}" alt="{{ image.alt }}" width="130" height="84"></button>{% endfor %}
             </div>{% endif %}
           {% else %}
-            <div class="item-shot none"><img src="{{ assets }}studio/no-photo.webp" alt="" width="900" height="900"><span>Фото пока нет</span></div>
+            <div class="item-shot none"><img src="{{ assets }}studio/part-placeholder.svg" alt="" width="900" height="900"><span>Фото пока нет</span></div>
           {% endif %}
         </div>
         <form class="item-order" id="warehouse-offers" data-order>
@@ -71,7 +71,8 @@
             {% endfor %}
           </fieldset>
           {% else %}
-          <strong class="item-unit-price">{{ ui.price(product) }}</strong>
+          {% set unitPrice = ui.price(product)|trim %}
+          <div class="item-price-row"><strong class="item-unit-price">{{ unitPrice }}</strong>{% if '₽' in unitPrice %} <small>с НДС 22%</small>{% endif %}</div>
           {% endif %}
             {% if product.availability_status|default('') in ['in_stock','on_request','out_of_stock'] %}
             <span class="item-stock">{{ offers and offers[0].warehouse.city == 'Санкт-Петербург' ? 'В наличии в Санкт-Петербурге' : ui.status(product.availability_status) }}</span>
@@ -122,6 +123,7 @@
       {% if documents %}<section><h2>Файлы</h2><div class="item-files">
         {% for document in documents %}<a href="{{ ui.asset(document.file)|trim }}" target="_blank" rel="noopener noreferrer"><b>{{ document.title|default('Документ ' ~ loop.index) }}</b><span>PDF</span></a>{% endfor %}
       </div></section>{% endif %}
+      <section><h2>Получение и возврат</h2><div class="item-text"><p><a href="/delivery">Доставка и самовывоз</a> · <a href="/warranty">Гарантия и возврат</a></p></div></section>
       {# Site-wide stubs ("уточняется", "согласуется") repeat on every card and say nothing: show only concrete texts. #}
       {% for key in ['delivery', 'documents'] %}
         {% set title = attribute(site, 'product_' ~ key ~ '_title')|default('') %}{% set text = attribute(site, 'product_' ~ key ~ '_text')|default('') %}
@@ -155,7 +157,7 @@
 {% import 'extension/cmteh/catalog/view/template/storefront/ui.twig' as ui %}
 <table class="item-table"><thead><tr><th>Артикул</th><th>Наименование</th><th>Бренд</th><th>Цена</th><th>Наличие</th><th>Количество</th><th><span class="item-hidden">Действие</span></th></tr></thead><tbody>
 {% for entry in entries %}{% set row = entry.product %}{% set photo = row.main_image_card|default(row.main_image_url|default('')) ?: ui.asset(row.main_image|default(''))|trim %}
-<tr><td><a class="item-pic" href="/product/{{ row.slug|url_encode }}"><img src="{{ photo ?: assets ~ 'studio/no-photo-small.webp' }}" alt="" width="56" height="56" loading="lazy"><b>{{ row.sku }}</b></a></td>
+<tr><td><a class="item-pic" href="/product/{{ row.slug|url_encode }}"><img src="{{ photo ?: assets ~ 'studio/part-placeholder.svg' }}" alt="" width="56" height="56" loading="lazy"><b>{{ row.sku }}</b></a></td>
   <td><a href="/product/{{ row.slug|url_encode }}">{{ row.title }}</a>{% set kinds = entry.kinds|filter(kind => kind != 'analog' and labels[kind] is defined) %}{% if kinds %}<small>{{ kinds|map(kind => labels[kind])|join(', ') }}</small>{% endif %}</td>
   <td>{{ row.brand }}</td><td>{{ ui.price(row) }}</td><td>{{ ui.status(row.availability_status) }}</td>
   <td>{{ _self.quantity(row.sku) }}</td><td>{{ ui.add(row, false, 'item-btn small') }}</td></tr>

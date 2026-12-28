@@ -43,7 +43,7 @@ function batchLookups(path, ids, signal) {
   let query = "";
   function addBatch() {
     if (!batch.length) return;
-    const url = path + "?" + query;
+    const url = path + (path.includes("?") ? "&" : "?") + query;
     let response;
     // Start only when a cart worker needs an item in this batch.
     const load = () => response ??= fetch(url, { signal, cache: "no-store" }).then(async (result) => {
@@ -207,6 +207,18 @@ function setupCart(cart) {
       const body = element("div");
       const entry = entries.get(key);
       const label = item.article + (item.warehouseSelection ? ", склад " + (item.warehouseName || item.warehouseCode || "не выбран") : "");
+      if (document.body.matches(".studio.shift")) {
+        const product = entry?.product;
+        const photo = document.createElement("img");
+        photo.className = "order-thumb";
+        photo.alt = "";
+        photo.loading = "lazy";
+        const imagePath = [product?.main_image_card, product?.main_image_url].find(path =>
+          typeof path === "string" && /^\/(?:image|api\/assets)\//.test(path));
+        photo.src = imagePath || (/^[a-f0-9-]{36}$/i.test(product?.main_image)
+          ? "/api/assets/" + product.main_image : "/extension/cmteh/catalog/view/assets/studio/part-placeholder.svg");
+        body.append(photo);
+      }
       body.append(element("small", item.brand), element("strong", item.article));
       if (unavailable(item)) {
         body.append(element("span", "Позиция недоступна. Удалите её перед отправкой заявки.", "cart-selection-warning"));
@@ -265,7 +277,9 @@ function setupCart(cart) {
       if (item.warehouseSelection) {
         if (item.selectionInvalid) return {};
         const data = await lookup(warehouseLookups, item.productId);
-        return { offer: data?.offers?.find((offer) => offer.offer_id === item.offerId) || null };
+        const product = productLookups.has(item.productId)
+          ? await lookup(productLookups, item.productId).catch(() => null) : null;
+        return { offer: data?.offers?.find((offer) => offer.offer_id === item.offerId) || null, product };
       }
       if (item.productId) {
         const product = await lookup(productLookups, item.productId);
@@ -287,7 +301,9 @@ function setupCart(cart) {
       const warehouseIds = new Set(items.filter((item) => item.warehouseSelection && !item.selectionInvalid).map((item) => item.productId));
       const productIds = new Set(items.filter((item) => !item.warehouseSelection && item.productId).map((item) => item.productId));
       const warehouseLookups = batchLookups("/api/warehouse-offers", warehouseIds, signal);
-      const productLookups = batchLookups("/api/product-prices", productIds, signal);
+      const thumbnails = document.body.matches(".studio.shift");
+      if (thumbnails) for (const id of warehouseIds) productIds.add(id);
+      const productLookups = batchLookups(thumbnails ? "/api/product-prices?photos=1" : "/api/product-prices", productIds, signal);
       const queue = [...new Map(items.map((item) => [lineKey(item), item])).values()]; let index = 0;
       async function worker() {
         while (!signal.aborted && index < queue.length) {

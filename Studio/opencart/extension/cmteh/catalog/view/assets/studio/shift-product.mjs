@@ -52,7 +52,7 @@ if (item) {
   function ask(text) {
     const dialog = document.querySelector('[data-quick-dialog]');
     const message = dialog.querySelector('[name=message]');
-    message.value = 'Артикул ' + item.querySelector('.item-sku').textContent + '. ' + text;
+    message.value = text;
     message.dispatchEvent(new Event('input', { bubbles: true }));
     dialog.showModal();
     dialog.querySelector('[name=name]').focus({ preventScroll: true });

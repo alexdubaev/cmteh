@@ -412,6 +412,9 @@ final class StorefrontSeo
                 $nodes[] = [$path, $slug === 'catalog' ? ($modified['all'] ?? null) : null];
             }
         }
+        if ($this->catalog->content('page', 'warranty') === null) {
+            $nodes[] = ['/warranty', null];
+        }
         foreach (['brand' => $this->catalog->brands(), 'category' => $this->catalog->categories()] as $kind => $records) {
             foreach ($records as $record) {
                 $path = '/' . $kind . '/' . $record['slug'];
