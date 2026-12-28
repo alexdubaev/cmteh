@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use Cmteh\{Database,LeadOutbox,LeadMail,QuoteOutbox,SmtpMailer,ManagerLetter};
+use Cmteh\{ClientReceipt,Quote,Database,LeadOutbox,LeadMail,QuoteOutbox,SmtpMailer,ManagerLetter};
 if (PHP_SAPI !== 'cli' || $argc !== 3 || !in_array($argv[2],['init','run','check'],true)) exit(2);
 umask(0077);
 ini_set('display_errors','0');
@@ -9,6 +9,7 @@ try {
     if (HTTP_SERVER !== 'https://test.cmteh.ru/' || DB_PREFIX !== 'oc_') throw new RuntimeException();
     foreach (['Database','LeadMail','LeadOutbox','QuoteMail','QuoteOutbox'] as $class) require_once DIR_EXTENSION."cmteh/system/$class.php";
     require_once __DIR__.'/ManagerLetter.php';
+    require_once __DIR__.'/ClientReceipt.php';
     $private = Database::privateDir();
     $lock = fopen($private.'/manager-mail.lock','c');
     if (!flock($lock,LOCK_EX|LOCK_NB)) exit(0);
@@ -34,17 +35,28 @@ try {
     $until = time()+48;
     $fail = false;
     for ($i=0; $i<10 && time()<$until; $i++) {
-        // Only claim one eligible manager job. Never drain the customer acknowledgement queue.
+        // The outboxes claim a manager notification first, then an eligible client receipt.
         $kind = $db->query("SELECT kind FROM (
             SELECT 'lead' kind,available_at FROM oc_cmteh_lead_outbox WHERE status IN ('pending','retry')
             UNION ALL SELECT 'quote',available_at FROM oc_cmteh_quote_outbox WHERE attempts<3 AND status IN ('pending','retry','sending')
+            UNION ALL SELECT 'lead',available_at FROM oc_cmteh_lead_ack WHERE status IN ('pending','retry')
+            UNION ALL SELECT 'quote',available_at FROM oc_cmteh_quote_ack WHERE attempts<3 AND status IN ('pending','retry')
             ) jobs WHERE available_at<=UTC_TIMESTAMP() ORDER BY available_at,kind LIMIT 1")->fetchColumn();
         if (!$kind) break;
         $worker = $kind==='lead' ? new LeadOutbox($db,DB_PREFIX) : new QuoteOutbox($db,DB_PREFIX);
-        $result = $worker->run(static function(array $job) use ($kind,$numbers,$s,$deliver) {
-            if ($kind==='lead' ? ($job['kind']??'')!==LeadMail::MANAGER : ($job['mail_kind']??'')!=='manager_quote') throw new RuntimeException();
+        $result = $worker->run(static function(array $job) use ($kind,$numbers,$s,$deliver,$db) {
+            $role = $kind==='lead' ? $job['kind'] : $job['mail_kind'];
             $data = $kind==='lead' ? $job['lead'] : $job;
             $n = ManagerLetter::number($numbers,$kind.'/'.$data['public_id']);
+            if ($role===LeadMail::CLIENT_ACK) {
+                if ($kind==='quote' && $data['input_kind']==='file') {
+                    $data['attachment'] = (new Quote($db,DB_PREFIX))->attachment($data['public_id']);
+                }
+                [$to,$message] = ClientReceipt::compose($s,$data,$kind,$n);
+                $deliver($to,$message);
+                return;
+            }
+            if ($role!==($kind==='lead'?LeadMail::MANAGER:'manager_quote')) throw new RuntimeException();
             $deliver($s['to'],ManagerLetter::compose($s,$data,$kind,$n));
         },1);
         if ($result['failed'] || $result['retry']) $fail = true;
