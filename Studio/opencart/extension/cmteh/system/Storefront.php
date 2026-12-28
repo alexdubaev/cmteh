@@ -378,6 +378,37 @@ final class Storefront
         $headers = ['content-type' => $contentType, 'origin' => $origin];
         $address = $this->clientAddress();
         $result = $warehouse ? $lead->submitWarehouse($raw, $address, $headers) : $lead->submit($raw, $address, $headers);
+        $this->submissionResponse('lead', $result);
+    }
+
+    /** Resolve the public receipt against the mail worker's private, idempotent registry. */
+    private function submissionResponse(string $kind, array $result): void
+    {
+        if ($result['status'] === 200 && isset($result['body']['id'])) {
+            try {
+                $path = Database::privateDir() . '/manager-numbers.sqlite';
+                $local = in_array(parse_url(Database::siteUrl(), PHP_URL_HOST), ['localhost', '127.0.0.1', '[::1]'], true);
+                if (is_link($path) || (!$local && !is_file($path))) {
+                    throw new \RuntimeException('Receipt registry unavailable.');
+                }
+                $db = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_TIMEOUT => 5]);
+                if ($local) {
+                    $db->exec('CREATE TABLE IF NOT EXISTS requests(number INTEGER PRIMARY KEY AUTOINCREMENT, request_key TEXT NOT NULL UNIQUE)');
+                }
+                $key = $kind . '/' . $result['body']['id'];
+                $db->prepare('INSERT INTO requests(request_key) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM requests WHERE request_key=?)')
+                    ->execute([$key, $key]);
+                $read = $db->prepare('SELECT number FROM requests WHERE request_key=?');
+                $read->execute([$key]);
+                $number = (int)$read->fetchColumn();
+                if ($number < 1) throw new \RuntimeException('Missing receipt.');
+                $result['body']['number'] = 'СМТ-' . $number;
+            } catch (Throwable $e) {
+                // Submission committed. The same request_key will replay the existing record.
+                $this->json(503, ['message' => 'Заявка сохранена. Чтобы получить номер, повторите отправку без изменений. Дубликат не создастся.']);
+                return;
+            }
+        }
         $this->json($result['status'], $result['body'], $result['headers'] ?? []);
     }
 
@@ -408,7 +439,7 @@ final class Storefront
         if ($raw === false || strlen($raw) > $limit) { $this->json(413, ['error' => 'Список слишком большой.']); return; }
         if ($path === '/api/quote') {
             $result = (new Quote($this->db(), DB_PREFIX))->submit($raw, $this->clientAddress(), ['content-type' => $type]);
-            $this->json($result['status'], $result['body'], $result['headers'] ?? []); return;
+            $this->submissionResponse('quote', $result); return;
         }
         $limited = (new Quote($this->db(), DB_PREFIX))->listCheckLimit($this->clientAddress());
         if ($limited !== null) {

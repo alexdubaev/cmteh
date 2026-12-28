@@ -433,9 +433,9 @@ function start(root) {
       const response = await fetch('/api/quote', { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request_key: key, ...data }) });
       const answer = await response.json().catch(() => null);
       if (!response.ok) throw new Error(answer?.message || answer?.error || 'Не удалось отправить заявку. Повторите попытку.');
-      if (typeof answer?.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(answer.id)) throw new Error('Подтверждение не получено. Отправьте ещё раз: дубль не создастся.');
+      if (!/^СМТ-[1-9][0-9]*$/.test(answer?.number) || typeof answer?.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(answer.id)) throw new Error('Подтверждение не получено. Отправьте ещё раз: дубль не создастся.');
       reportSent('quote', data.input_kind === 'file' ? ['quote_sent', 'file_sent'] : ['quote_sent'], { form: 'quote', input: data.input_kind });
-      done(answer.id, Boolean(data.email));
+      done(answer.number, Boolean(data.email));
     } catch (error) {
       problem = ['TimeoutError', 'AbortError'].includes(error?.name) ? 'Сайт отвечает слишком долго. Отправьте ещё раз: дубль не создастся.'
         : error instanceof TypeError ? 'Нет связи с сайтом. Проверьте соединение и отправьте ещё раз: дубль не создастся.' : error.message;
@@ -446,7 +446,7 @@ function start(root) {
   function done(id, email) {
     const contacts = Object.fromEntries(FIELDS.filter((name) => name !== 'message').map((name) => [name, field(name).value]));
     remember(DRAFT, contacts);
-    form.innerHTML = `<h2 tabindex="-1">Заявка принята</h2><p>Номер: <b>${esc(id)}</b></p><ul><li>Менеджер проверит список и подготовит цену, наличие и срок.</li><li>Ответ придёт по телефону${email ? ' или email' : ''}, в рабочее время.</li></ul><button class="item-btn" type="button" data-again>Отправить другой список</button>`;
+    form.innerHTML = `<h2 tabindex="-1">Заявка принята</h2><p>Номер: <b>${esc(id)}</b></p><ul><li>Менеджер проверит наличие, цены и сроки поставки.</li><li>В рабочее время мы свяжемся с вами по телефону${email ? ' или электронной почте' : ''}.</li></ul><button class="item-btn" type="button" data-again>Отправить другой список</button>`;
     $('.list-main').inert = true;
     setTimeout(() => { form.querySelector('h2').focus({ preventScroll: true }); form.scrollIntoView({ block: 'nearest' }); });
   }

@@ -428,11 +428,13 @@ def _quote_acceptance(runtime, package):
                "consent": True}
     code, body = runtime.request("/api/quote", json.dumps(payload).encode(), "application/json")
     result = json.loads(body)
-    require(code == 200 and result.get("replayed") is False and set(result) == {"id", "replayed"},
+    import re
+    require(code == 200 and result.get("replayed") is False and set(result) == {"id", "replayed", "number"}
+            and re.fullmatch(r"СМТ-[1-9][0-9]*", result["number"]),
             "Public quote API did not persist a private original.")
     quote_id = result["id"]
     code, body = runtime.request("/api/quote", json.dumps(payload).encode(), "application/json")
-    require(code == 200 and json.loads(body) == {"id": quote_id, "replayed": True}, "HTTP quote replay changed identity.")
+    require(code == 200 and json.loads(body) == {"id": quote_id, "replayed": True, "number": result["number"]}, "HTTP quote replay changed identity.")
     text_original = "001A;2\r\nУплотнение;3\n002;4 "
     text = {"request_key": str(uuid4()), "name": "Quote text", "phone": "+70000000000",
             "input_kind": "text", "list_text": text_original, "consent": True}
@@ -440,6 +442,8 @@ def _quote_acceptance(runtime, package):
     code, body = runtime.request("/api/quote", text_payload, "application/json")
     text_saved = json.loads(body)
     require(code == 200 and text_saved.get("replayed") is False, "HTTP text quote was not accepted.")
+    require(re.fullmatch(r"СМТ-[1-9][0-9]*", text_saved["number"]) and text_saved["number"] != result["number"],
+            "Expected a distinct receipt number for the text request without email.")
     text_id = text_saved["id"]
     require(runtime.request("/api/quote")[0] == 405
             and runtime.request("/api/quote", b"x", "text/plain")[0] == 415
@@ -588,7 +592,7 @@ def _quote_acceptance(runtime, package):
                 and editor.request(erase, confirmation, FORM)[0] == 409,
                 "Text removal lost history, leaked removed content or allowed a second removal.")
         code, body = runtime.request("/api/quote", text_payload, "application/json")
-        require(code == 200 and json.loads(body) == {"id": text_id, "replayed": True},
+        require(code == 200 and json.loads(body) == {"id": text_id, "replayed": True, "number": text_saved["number"]},
                 "Quote acknowledgment changed after removal of the saved text.")
         print("PASS: native text quote export and removal preserve bytes, session scope, history and replay", flush=True)
         print("PASS: public quote HTTP, native access/modify privacy, parsed original MIME and packaged CLI capture", flush=True)

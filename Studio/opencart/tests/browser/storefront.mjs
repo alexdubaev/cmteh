@@ -219,6 +219,9 @@ try {
     await form.getByRole('button', { name: 'Получить расценку' }).click();
     await page.locator('[data-quote]').getByText(/Заявка принята/).waitFor();
     assert.deepEqual(payloads[1], payloads[0], 'Same-tab retry must retain its UUID when writes fail');
+    assert.match(replies[0].number, /^СМТ-[1-9][0-9]*$/);
+    assert.equal(replies[0].number, replies[1].number);
+    assert.ok((await form.innerText()).includes(replies[1].number));
     assert.deepEqual(replies.map(({ status, id, replayed }) => [status, id, replayed]),
       [[200, replies[0].id, false], [200, replies[0].id, true]]);
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('smtechno-quote-pending')).fingerprint), 'stale');
@@ -289,7 +292,7 @@ try {
     });
     await page.route('**/api/lead', async (route) => {
       submitted = route.request().postDataJSON();
-      await route.fulfill({ json: { id: '462e243b-de01-4ca5-bb0a-cfe1134aa130', replayed: false } });
+      await route.fulfill({ json: { id: '462e243b-de01-4ca5-bb0a-cfe1134aa130', replayed: false, number: 'СМТ-123' } });
     });
     await page.goto('/request');
     const sibling = await page.context().newPage();
@@ -347,7 +350,7 @@ try {
     assert.ok(body.id);
     assert.equal(body.replayed, false);
     await page.getByText('Заявка принята', { exact: true }).waitFor();
-    assert.match(await page.locator('.form-success-number').innerText(), /Номер: [a-f0-9-]{36}/i);
+    assert.match(await page.locator('.form-success-number').innerText(), /^Номер: СМТ-[1-9][0-9]*$/);
     await page.getByRole("heading", { name: "Корзина пока пуста" }).waitFor();
   });
 
@@ -392,7 +395,7 @@ try {
     await requestForm.locator('[name=consent]').check();
     await submit.click();
     await page.getByText('Заявка принята', { exact: true }).waitFor();
-    assert.match(await page.locator('.form-success-number').innerText(), /Номер: [a-f0-9-]{36}/i);
+    assert.match(await page.locator('.form-success-number').innerText(), /^Номер: СМТ-[1-9][0-9]*$/);
     assert.deepEqual(payloads[0], payloads[1]);
     assert.ok(payloads[0].request_key);
     assert.equal((await storage(page))[0].quantity, 2);
@@ -464,7 +467,7 @@ try {
     assert.deepEqual(lead.request_items, []);
     assert.match(lead.page_url, /\/product\/jd-re568158(?:\?|$)/);
     assert.match(lead.message, /Артикул: RE568158/);
-    await dialog.getByText(/Запрос принят/).waitFor();
+    await dialog.getByText(/Заявка принята/).waitFor();
     await page.goto("/request");
     assert.equal(await page.locator(".request-line").count(), 1);
     assert.equal((await storage(page)).length, 1);
