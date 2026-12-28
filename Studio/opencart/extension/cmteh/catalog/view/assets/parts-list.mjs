@@ -273,10 +273,10 @@ export function setupPartsList(root, { prefill = new URLSearchParams(location.se
         if (data?.error === 'consent_required') showConsentError(data.message || consentMessage);
         throw new Error(data?.message || data?.error || 'Не удалось отправить расценку. Повторите попытку.');
       }
-      if (typeof data?.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.id) || typeof data.replayed !== 'boolean') throw new Error('Подтверждение не получено. Повторите отправку с тем же списком.');
+      if (!/^СМТ-[1-9][0-9]*$/.test(data?.number) || typeof data?.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.id) || typeof data.replayed !== 'boolean') throw new Error('Подтверждение не получено. Повторите отправку с тем же списком.');
       // Keep the accepted immutable key: another click of the same content is a replay.
       reportSent('quote', payload.input_kind === 'file' ? ['quote_sent', 'file_sent'] : ['quote_sent'], { form: 'quote', input: payload.input_kind });
-      showQuoteSuccess(data.id, Boolean(contact.email.trim()));
+      showQuoteSuccess(data.number, Boolean(contact.email.trim()));
     } catch (error) {
       const text = error?.name === 'AbortError' ? 'Сайт отвечает слишком долго. Нажмите «Отправить на расценку» ещё раз: повторная отправка того же списка не создаст дубль.'
         : error instanceof TypeError ? 'Нет связи с сайтом. Проверьте соединение и отправьте ещё раз: дубль не создастся.'

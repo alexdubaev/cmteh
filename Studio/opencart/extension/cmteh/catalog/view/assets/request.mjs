@@ -464,7 +464,7 @@ function setupLead(form, cartView) {
       contact.append("Срочный вопрос? Позвоните: ", link);
     }
     const title = element("p", "", "form-success-title");
-    title.append(element("strong", type === "quick" ? "Запрос принят" : "Заявка принята"));
+    title.append(element("strong", "Заявка принята"));
     result.replaceChildren(title, element("p", "Номер: " + id, "form-success-number"), steps, ...(phoneLink ? [contact] : []));
     result.setAttribute("role", "status");
     result.classList.remove("error");
@@ -604,8 +604,8 @@ function setupLead(form, cartView) {
         showSubmission(reason, true);
         return;
       }
-      const id = body?.id;
-      if (!((typeof id === "string" && id.trim()) || (Number.isSafeInteger(id) && id > 0)) || typeof body.replayed !== "boolean") {
+      const id = body?.number;
+      if (!/^СМТ-[1-9][0-9]*$/.test(id) || !body?.id || typeof body.replayed !== "boolean") {
         showSubmission("Сервис вернул некорректное подтверждение заявки. Попробуйте ещё раз.", true);
         return;
       }
