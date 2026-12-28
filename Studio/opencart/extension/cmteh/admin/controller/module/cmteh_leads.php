@@ -6,6 +6,7 @@ namespace Opencart\Admin\Controller\Extension\Cmteh\Module;
 
 use Cmteh\Database;
 use Cmteh\Lead;
+use Cmteh\QuoteAttachment;
 use Opencart\System\Engine\Controller;
 use Throwable;
 
@@ -20,6 +21,39 @@ final class CmtehLeads extends Controller
         'sent' => 'Отправлено',
         'failed' => 'Не доставлено',
     ];
+
+    /** Read only the counters produced by the private watcher. No configuration or recipient data. */
+    private static function mailNotices(): array
+    {
+        $base = Database::privateDir();
+        $path = $base . '/manager-mail.watch.json';
+        if (!is_file($path) && !is_file($base . '/manager-mail.heartbeat')
+            && parse_url(HTTP_CATALOG, PHP_URL_HOST) !== 'test.cmteh.ru') return [];
+        $warning = ['Нет свежих данных о почтовой очереди. Проверьте расписание отправки.'];
+        if (!is_file($path) || is_link($path) || time() - (int)@filemtime($path) > 150) return $warning;
+        $file = @fopen($path, 'rb');
+        if (!$file) return $warning;
+        try {
+            if (!flock($file, LOCK_SH | LOCK_NB)) return $warning;
+            $state = json_decode((string)fread($file, 4096), true);
+        } finally {
+            fclose($file);
+        }
+        if (!is_array($state['alerts'] ?? null)) return $warning;
+        $labels = [
+            'worker_missing' => 'Обработчик почты пропустил два запуска. Проверьте расписание.',
+            'disk_low' => 'Мало места на сервере. Проверьте хранилище.',
+            'quota_high' => 'Хранилище расценок заполнено на 80% или больше. Проверьте архив.',
+            'quota_critical' => 'Для крупного вложения может не хватить места.',
+            'scanner_unavailable' => 'Антивирус недоступен. Непроверенные вложения остаются в карантине.',
+            'queue_backlog' => 'Отправка писем задерживается.',
+            'queue_growing' => 'Очередь писем растёт.',
+            'lease_expired' => 'Почтовый сервер не подтвердил отправку вовремя.',
+            'mail_failed' => 'Есть ошибки отправки. Проверьте статус писем.',
+            'smtp_unconfirmed' => 'Перед повторной отправкой сверьте письма с почтовым сервером.',
+        ];
+        return array_values(array_intersect_key($labels, array_flip($state['alerts'])));
+    }
 
     public function index(): void
     {
@@ -96,6 +130,7 @@ final class CmtehLeads extends Controller
             $data['header'] = $this->load->controller('common/header');
             $data['column_left'] = $this->load->controller('common/column_left');
             $data['footer'] = $this->load->controller('common/footer');
+            $data['mail_notices'] = self::mailNotices();
             $this->response->setOutput($this->load->view('extension/cmteh/module/cmteh_leads', $data));
         } catch (Throwable $error) {
             $this->log->write('СМ ТЕХНО: не удалось открыть заявки (' . get_class($error) . ')');
@@ -138,6 +173,7 @@ final class CmtehLeads extends Controller
             $data['header']=$this->load->controller('common/header');
             $data['column_left']=$this->load->controller('common/column_left');
             $data['footer']=$this->load->controller('common/footer');
+            $data['mail_notices'] = self::mailNotices();
             $this->response->setOutput($this->load->view('extension/cmteh/module/cmteh_business',$data));
         } catch (\InvalidArgumentException $e) { $this->fail(400,$e->getMessage()); }
         catch (Throwable $e) { $this->log->write('СМ ТЕХНО: сводка обращений недоступна (' . get_class($e) . ')'); $this->fail(503,'Данные обращений временно недоступны.'); }
@@ -165,6 +201,7 @@ final class CmtehLeads extends Controller
     {
         try {
             require_once DIR_EXTENSION . 'cmteh/system/Quote.php';
+            require_once DIR_EXTENSION . 'cmteh/system/QuoteAttachment.php';
             $service = new \Cmteh\Quote(Database::connectFromOpenCart(), DB_PREFIX);
             $query['type'] = 'quote';
             $action = $this->request->get['action'] ?? '';
@@ -172,9 +209,18 @@ final class CmtehLeads extends Controller
             if ($action !== '') {
                 if ($id === null) { $this->fail(404, 'Расценка не найдена.'); return; }
                 if ($action === 'download') {
-                    if (($this->request->server['REQUEST_METHOD'] ?? '') !== 'GET') { $this->fail(405, 'Используйте GET.'); return; }
+                    $method = $this->request->server['REQUEST_METHOD'] ?? '';
+                    if (!in_array($method, ['GET','POST'], true)) { $this->fail(405, 'Метод недоступен.'); return; }
                     $file = $service->attachment($id);
                     if ($file === null) { $this->fail(404, 'Файл не найден.'); return; }
+                    $verdict = QuoteAttachment::inspect($file);
+                    if ($verdict === 'infected') { $this->fail(403, 'Антивирус обнаружил угрозу. Скачивание заблокировано.'); return; }
+                    if ($method === 'POST' && ($this->request->post['confirm_quarantine'] ?? null) === '1') {
+                        $this->quoteDownload("quote-$id.quarantine", 'application/octet-stream', $file['bytes']); return;
+                    }
+                    if ($verdict === 'unavailable') {
+                        $this->fail(409, 'Проверка недоступна. Откройте расценку и подтвердите получение файла для проверки.'); return;
+                    }
                     $this->quoteDownload($file['filename'], $file['mime'], $file['bytes']); return;
                 }
                 if (($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST') { $this->fail(405, 'Используйте POST.'); return; }
@@ -214,6 +260,10 @@ final class CmtehLeads extends Controller
             if ($id !== null) {
                 $data['quote'] = $service->find($id);
                 if ($data['quote'] === null) { $this->fail(404, 'Расценка не найдена.'); return; }
+                if ($data['quote']['input_kind'] === 'file' && !$data['quote']['attachment_deleted_at']) {
+                    $file = $service->attachment($id);
+                    $data['verdict'] = $file ? QuoteAttachment::inspect($file) : 'missing';
+                }
                 foreach (self::QUOTE_ACTIONS as $name) { $data[$name] = $this->url->link(self::ROUTE, $query + ['id' => $id, 'action' => $name]); }
             } else {
                 $data += $service->list($page); $page = $data['page'];
@@ -225,6 +275,7 @@ final class CmtehLeads extends Controller
             $data['header'] = $this->load->controller('common/header');
             $data['column_left'] = $this->load->controller('common/column_left');
             $data['footer'] = $this->load->controller('common/footer');
+            $data['mail_notices'] = self::mailNotices();
             $this->response->setOutput($this->load->view('extension/cmteh/module/cmteh_quotes', $data));
         } catch (Throwable $e) { $this->log->write('СМ ТЕХНО: расценка недоступна (' . get_class($e) . ')'); $this->fail(503, 'Расценки временно недоступны.'); }
     }

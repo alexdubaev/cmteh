@@ -8,6 +8,9 @@ use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
 
+/** SMTP may have accepted DATA. An automatic retry could send a duplicate. */
+final class SmtpUnconfirmed extends RuntimeException {}
+
 /**
  * One SMTP configuration (<private>/lead-smtp.json) for lead and quote letters.
  * PHP mail() is not used. Secrets are read only from the private file and never logged.
@@ -130,6 +133,11 @@ final class SmtpMailer
                     CURLOPT_PROXY => '',
                 ]);
                 if (!$configured || curl_exec($smtp) === false) {
+                    $reply = (int)curl_getinfo($smtp, CURLINFO_RESPONSE_CODE);
+                    $uploaded = (int)curl_getinfo($smtp, CURLINFO_SIZE_UPLOAD);
+                    if ($uploaded > 0 && ($reply < 400 || $reply >= 600)) {
+                        throw new SmtpUnconfirmed('SMTP confirmation lost.');
+                    }
                     throw new RuntimeException('Mail was not accepted by SMTP.');
                 }
             } finally {

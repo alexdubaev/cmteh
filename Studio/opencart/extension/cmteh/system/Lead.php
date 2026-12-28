@@ -248,6 +248,12 @@ final class Lead
         $items->execute([$lead['lead_id']]);
         unset($lead['lead_id']);
         $lead['items'] = $items->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($lead['items'] as $index => $item) {
+            if (($item['offer_id'] ?? null) === '') {
+                $lead['items'][$index]['catalog_terms'] = $item['delivery_term'];
+                $lead['items'][$index]['delivery_term'] = null;
+            }
+        }
 
         return $lead;
     }
@@ -299,8 +305,8 @@ final class Lead
     private function save(string $key, array $data): array
     {
         $table = $this->prefix . 'cmteh_lead';
-        // Consent metadata is not request content: a request saved before consent existed replays with consent.
-        $fingerprint = hash('sha256', json_encode(array_diff_key($data, ['policy_version' => true]), JSON_THROW_ON_ERROR));
+        // Consent and display metadata can change on reload. Preserve the first successful snapshot on replay.
+        $fingerprint = hash('sha256', json_encode(array_diff_key($data, ['policy_version' => true, 'shown_terms' => true]), JSON_THROW_ON_ERROR));
         $publicId = LeadInput::uuid();
         // Read product details after waiting for its mutex without locking the
         // brand rows a catalog writer may already hold while updating mappings.
@@ -332,7 +338,7 @@ final class Lead
 
             $replayed = $saved['public_id'] !== $publicId;
             if (!$replayed) {
-                $this->saveItems($table, (string) $saved['lead_id'], $data['items']);
+                $this->saveItems($table, (string) $saved['lead_id'], $data['items'], $data['shown_terms'] ?? []);
                 $notify = $this->pdo->prepare("INSERT INTO {$table}_outbox (lead_id, available_at)
                     VALUES (?, UTC_TIMESTAMP())");
                 $notify->execute([$saved['lead_id']]);
@@ -342,16 +348,23 @@ final class Lead
                     $acknowledge->execute([$saved['lead_id']]);
                 }
             }
+            $body = ['id' => $saved['public_id'], 'replayed' => $replayed];
+            if (($replayed || !empty($data['shown_terms'])) && $this->inventoryReady()) {
+                $changes = $this->pdo->prepare("SELECT 1 FROM {$table}_inventory
+                    WHERE lead_id = ? AND offer_id = '' AND offer_version = 'catalog-changed' LIMIT 1");
+                $changes->execute([$saved['lead_id']]);
+                if ($changes->fetchColumn()) $body['terms_changed'] = true;
+            }
             $this->pdo->commit();
 
-            return ['status' => 200, 'body' => ['id' => $saved['public_id'], 'replayed' => $replayed]];
+            return ['status' => 200, 'body' => $body];
         } catch (Throwable $error) {
             $this->rollback();
             throw $error;
         }
     }
 
-    private function saveItems(string $table, string $leadId, array $items): void
+    private function saveItems(string $table, string $leadId, array $items, array $shown): void
     {
         $ids = array_column($items, 'product_id');
         $ready = $this->inventoryReady();
@@ -399,6 +412,9 @@ final class Lead
             $product = isset($item['product_id']) ? $products[$item['product_id']] : null;
             $insert->execute([$leadId, $position + 1, $item['article'], $item['quantity'],
                 $product['id'] ?? null, $product['sku'] ?? null, $product['brand'] ?? null, $product['title'] ?? null]);
+            if ($ready && isset($product['availability_status']) && !isset($item['offer_id'])) {
+                $snapshots[$position] = self::catalogSnapshot($product, $shown[$position] ?? null);
+            }
             if (isset($snapshots[$position])) {
                 $snapshot = $snapshots[$position];
                 $save = $this->pdo->prepare("INSERT INTO {$this->prefix}cmteh_lead_inventory
@@ -409,6 +425,39 @@ final class Lead
                     $snapshot['unit_price'],$snapshot['currency'],$snapshot['delivery_term'],$snapshot['availability_status']]);
             }
         }
+    }
+
+    /**
+     * An empty offer ID distinguishes a non-binding catalogue line from a warehouse selection.
+     * Use the existing terms column for the comparison, keeping price and stock server-authoritative.
+     */
+    private static function catalogSnapshot(array $product, ?array $shown): array
+    {
+        $native = (float) $product['price'];
+        $fixed = $product['price_status'] === 'fixed' && $native >= 0 && $native <= 9999999999999.99
+            && ($native > 0 || $product['confirm_zero_price']) && preg_match('/^[A-Z]{3}$/D', $product['currency'] ?? '');
+        $price = $fixed ? number_format($native, 2, '.', '') : null;
+        $currency = $fixed ? $product['currency'] : '';
+        $stock = $product['availability_status'];
+        $changed = $shown && ($shown['price'] !== $price || $shown['currency'] !== $currency || $shown['availability_status'] !== $stock);
+        $describe = static function (?string $value, string $code, string $status): string {
+            $availability = match ($status) {
+                'in_stock' => 'в наличии', 'out_of_stock' => 'нет в наличии', default => 'под заказ',
+            };
+            return ($value === null ? 'цена по запросу' : "$value $code за шт.") . ', ' . $availability;
+        };
+        $terms = $changed ? 'Условия изменились. ' : '';
+        if ($shown) {
+            $terms .= 'В браузере (' . $shown['shown_at'] . '): '
+                . $describe($shown['price'], $shown['currency'], $shown['availability_status']) . '. ';
+        }
+        $terms .= 'При получении заявки: ' . $describe($price, $currency, $stock) . '. Без резерва.';
+        return [
+            'offer_id' => '', 'offer_version' => $changed ? 'catalog-changed' : 'catalog',
+            'warehouse_code' => '', 'warehouse_name' => '', 'warehouse_city' => '',
+            'unit_price' => $price, 'currency' => $currency,
+            'delivery_term' => $terms, 'availability_status' => $stock,
+        ];
     }
 
     private function inventoryReady(): bool

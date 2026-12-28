@@ -1,4 +1,5 @@
 import { articleKey, mergeCart, selectedLine, withCartWrite } from '../cart.mjs?v=20261117-2';
+import { withAttempts } from '../submission.mjs?v=20261228-1';
 import { fileRows, labels, textRows } from '../request-import.mjs?v=20261222-1';
 import { pageUrl, reportSent } from '../tracking.mjs?v=20261211-1';
 import { guessColumns, readTable } from './shift-columns.mjs?v=1';
@@ -421,19 +422,39 @@ function start(root) {
     if (!state.raw && !box.value.trim() && !state.rows.some((row) => row.article)) { openEntry(); return fail('Добавьте список: вставьте артикулы или загрузите файл.'); }
     if (state.raw && box.value.trim()) { openEntry(); return fail('Нажмите «Проверить список» или очистите поле: сейчас к заявке приложен файл.'); }
     if (!valid()) return;
+    const started = Date.now();
     busy = true; work.inert = true; submit.textContent = 'Отправляем…';
     let problem = '';
     try {
       const data = await payload();
       if (data.list_text && new TextEncoder().encode(data.list_text).byteLength > 1048576) throw new Error('Список слишком большой. Загрузите его файлом.');
       const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(data))))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-      // A repeated click with the same content reuses the key, so the site keeps one request.
-      const last = recall(PENDING), key = last.fingerprint === hash && last.key ? last.key : crypto.randomUUID();
+      // Another tab can receive its receipt while this one is still reading a file.
+      // An explicit new submission started after confirmation gets its own key.
+      const last = recall(PENDING);
+      const key = await withAttempts('quote', (attempts) => {
+        for (const [digest, record] of attempts) {
+          if (record.completed && record.completed < started - 60000) attempts.delete(digest);
+        }
+        const record = attempts.get(hash);
+        if (last.fingerprint === hash && last.key) {
+          if (!record) attempts.set(hash, { key: last.key });
+          return last.key;
+        }
+        if (record && (!record.completed || started <= record.completed)) return record.key;
+        const key = crypto.randomUUID();
+        attempts.set(hash, { key });
+        return key;
+      });
       remember(PENDING, { fingerprint: hash, key });
       const response = await fetch('/api/quote', { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request_key: key, ...data }) });
       const answer = await response.json().catch(() => null);
       if (!response.ok) throw new Error(answer?.message || answer?.error || 'Не удалось отправить заявку. Повторите попытку.');
       if (!/^СМТ-[1-9][0-9]*$/.test(answer?.number) || typeof answer?.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(answer.id)) throw new Error('Подтверждение не получено. Отправьте ещё раз: дубль не создастся.');
+      await withAttempts('quote', (attempts) => {
+        const record = attempts.get(hash);
+        if (record?.key === key) record.completed = Date.now();
+      });
       reportSent('quote', data.input_kind === 'file' ? ['quote_sent', 'file_sent'] : ['quote_sent'], { form: 'quote', input: data.input_kind });
       done(answer.number, Boolean(data.email));
     } catch (error) {
@@ -444,8 +465,14 @@ function start(root) {
     if (problem) alertAt(alertNode, problem);
   });
   function done(id, email) {
-    const contacts = Object.fromEntries(FIELDS.filter((name) => name !== 'message').map((name) => [name, field(name).value]));
-    remember(DRAFT, contacts);
+    // Drop references before a late list-check can save the submitted draft again.
+    state.rows = [];
+    state.source = null;
+    form.reset();
+    for (const key of [DRAFT, PENDING]) {
+      memory.delete(key);
+      try { sessionStorage.removeItem(key); } catch { /* Storage may be disabled. */ }
+    }
     form.innerHTML = `<h2 tabindex="-1">Заявка принята</h2><p>Номер: <b>${esc(id)}</b></p><ul><li>Менеджер проверит наличие, цены и сроки поставки.</li><li>В рабочее время мы свяжемся с вами по телефону${email ? ' или электронной почте' : ''}.</li></ul><button class="item-btn" type="button" data-again>Отправить другой список</button>`;
     $('.list-main').inert = true;
     setTimeout(() => { form.querySelector('h2').focus({ preventScroll: true }); form.scrollIntoView({ block: 'nearest' }); });

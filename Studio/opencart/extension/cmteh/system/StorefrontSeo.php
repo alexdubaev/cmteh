@@ -60,6 +60,11 @@ final class StorefrontSeo
         if (!$local && (($parts['scheme'] ?? '') !== 'https' || empty($parts['host']))) {
             return $fallback;
         }
+        // CMS entries imported on TEST may have an absolute link to the former origin.
+        if (in_array(strtolower($parts['host'] ?? ''), ['test.cmteh.ru','cmteh.ru','www.cmteh.ru'], true)
+            && in_array(parse_url($this->origin, PHP_URL_HOST), ['test.cmteh.ru','cmteh.ru','www.cmteh.ru'], true)) {
+            $local = true;
+        }
         $requested = self::path($parts['path'] ?? '/');
         if ($requested === null) {
             return $fallback;
@@ -301,7 +306,7 @@ final class StorefrontSeo
                 'url' => $url, 'priceCurrency' => $currency, 'price' => $price,
             ];
             $availability = match ($row['availability_status'] ?? '') {
-                'in_stock' => 'InStock', 'out_of_stock' => 'OutOfStock', default => null,
+                'in_stock' => 'InStock', 'out_of_stock' => 'OutOfStock', 'on_request' => 'BackOrder', default => null,
             };
             if ($availability !== null) $offer['availability'] = self::CONTEXT . '/' . $availability;
             $offers[] = $offer;

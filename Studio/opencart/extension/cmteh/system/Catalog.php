@@ -73,17 +73,12 @@ final class Catalog
             return $result;
         }
 
-        [$where, $params] = $this->productFilters($query, '');
+        [$where, $params] = $this->productFilters($query);
         $hits = null;
         $hitParams = [];
+        $suggest = !$includeTotal && $page === 1 && $needle !== '' && empty($query['sort']);
         if ($needle !== '') {
-            // Candidate ids first: each branch reads one table (an index range or a single scan of cmteh_product),
-            // so the public joins below only see matching products instead of the whole catalogue.
-            $table = $this->table('cmteh_product');
-            $hits = "(SELECT product_id FROM $table WHERE sku_norm LIKE ?
-                UNION SELECT product_id FROM $table WHERE mpn_norm LIKE ?
-                UNION SELECT product_id FROM $table WHERE name_norm LIKE ? OR brand_norm LIKE ?) hits";
-            $hitParams = [$needle . '%', $needle . '%', '%' . $needle . '%', '%' . $needle . '%'];
+            [$hits, $hitParams] = $this->searchHits($needle, $suggest);
         }
         $rankParams = [];
         $effectivePrice = $this->effectivePrice();
@@ -113,7 +108,7 @@ final class Catalog
             && version_compare($serverVersion, '8.0.0', '>=');
         // MySQL 5.7 has no window functions. Read its count on this connection before any other SQL.
         $calc = $includeTotal && str_starts_with($serverVersion, '5.7.');
-        return Database::readSnapshot($this->pdo, function () use ($calc, $result, $where, $params, $hits, $hitParams, $rankParams, $limit, $offset, $order, $sortByImage, $includeTotal, $useWindow): array {
+        return Database::readSnapshot($this->pdo, function () use ($calc, $result, $where, $params, $hits, $hitParams, $rankParams, $limit, $offset, $order, $sortByImage, $includeTotal, $useWindow, $suggest, $needle): array {
             $publicFrom = $this->publicProductFrom($hits);
             $filterParams = array_merge($hitParams, $params);
             // One pass ranks the page and counts the listing (COUNT OVER) instead of a second full join for the total.
@@ -129,6 +124,17 @@ final class Catalog
                     : (!$ranked && $offset === 0 ? 0 : (int) $this->run("SELECT COUNT(*) $publicFrom WHERE $where", $filterParams)->fetchColumn()));
             }
             $ids = array_map('intval', array_column($ranked, 'product_id'));
+            if ($suggest && count($ids) < $limit) {
+                // Every SKU/MPN prefix outranks every text-only hit. Walk the remaining tier
+                // in primary-key order, stopping once enough visible rows pass the same filters.
+                $remaining = $limit - count($ids);
+                $text = $this->run('SELECT STRAIGHT_JOIN x.product_id ' . $this->publicProductFrom()
+                    . " WHERE $where AND " . self::textMatch('x.')
+                    . " AND x.sku_norm NOT LIKE ? AND x.mpn_norm NOT LIKE ?
+                        ORDER BY x.product_id LIMIT $remaining",
+                    [...$params, $needle, $needle, ...$hitParams])->fetchAll(PDO::FETCH_COLUMN);
+                array_push($ids, ...array_map('intval', $text));
+            }
             if (!$ids) return $result;
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
             $page = $this->run(
@@ -228,7 +234,7 @@ final class Catalog
         $ids = array_values(array_unique($ids));
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $rows = $this->run(
-            'SELECT x.source_id AS id, x.sku, x.data, d.name, m.name AS brand_name, b.data AS brand_data '
+            'SELECT x.source_id AS id, x.sku, x.data, x.availability, x.price_status, x.currency, p.price AS native_price, d.name, m.name AS brand_name, b.data AS brand_data '
             . $this->publicProductFrom()
             . ' WHERE ' . $this->publicProduct() . " AND x.source_id IN ($placeholders)",
             $ids,
@@ -236,6 +242,9 @@ final class Catalog
         $snapshots = [];
         foreach ($rows as $row) {
             $snapshots[$row['id']] = [
+                'availability_status' => $row['availability'], 'price_status' => $row['price_status'],
+                'price' => $row['native_price'], 'currency' => $row['currency'],
+                'confirm_zero_price' => (self::decode($row['data'])['confirm_zero_price'] ?? false) === true,
                 'id' => $row['id'],
                 'sku' => $row['sku'],
                 'title' => self::nativeText($row['name'], self::decode($row['data'])),
@@ -247,8 +256,11 @@ final class Catalog
 
     public function explain(array $query): array
     {
-        [$where, $params] = $this->productFilters($query, CatalogInput::normalize((string) ($query['q'] ?? '')));
-        return $this->run('EXPLAIN SELECT x.product_id ' . $this->productFrom() . " WHERE $where LIMIT 12", $params)
+        [$where, $params] = $this->productFilters($query);
+        $needle = CatalogInput::normalize((string) ($query['q'] ?? ''));
+        [$hits, $hitParams] = $needle !== '' ? $this->searchHits($needle, false) : [null, []];
+        return $this->run('EXPLAIN SELECT ' . ($hits ? 'STRAIGHT_JOIN ' : '') . 'x.product_id '
+            . $this->publicProductFrom($hits) . " WHERE $where LIMIT 12", [...$hitParams, ...$params])
             ->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -487,7 +499,27 @@ final class Catalog
         return null;
     }
 
-    private function productFilters(array $query, string $needle): array
+    // Both sides are normalized UTF-8. A literal byte match preserves infixes, including Cyrillic,
+    // without wildcard parsing or collation folding. New indexes are not required on existing stores.
+    private static function textMatch(string $prefix = ''): string
+    {
+        return "(LOCATE(CAST(? AS BINARY), {$prefix}name_norm) OR LOCATE(CAST(? AS BINARY), {$prefix}brand_norm))";
+    }
+
+    private function searchHits(string $needle, bool $prefixOnly): array
+    {
+        $table = $this->table('cmteh_product');
+        $sql = "SELECT product_id FROM $table WHERE sku_norm LIKE ?
+                UNION SELECT product_id FROM $table WHERE mpn_norm LIKE ?";
+        $params = [$needle . '%', $needle . '%'];
+        if (!$prefixOnly) {
+            $sql .= " UNION SELECT product_id FROM $table WHERE " . self::textMatch();
+            array_push($params, $needle, $needle);
+        }
+        return ["($sql) hits", $params];
+    }
+
+    private function productFilters(array $query): array
     {
         $where = [$this->publicProduct()];
         $params = [];
@@ -514,13 +546,6 @@ final class Catalog
                 WHERE selected.slug IN (' . $marks . ') AND ' . $this->publicCategoryAncestors('assigned') . '
             )';
             array_push($params, ...$slugs);
-        }
-        if ($needle !== '') {
-            $where[] = '(x.product_id IN (
-                SELECT sku_hits.product_id FROM ' . $this->table('cmteh_product') . ' sku_hits WHERE sku_hits.sku_norm LIKE ?
-                UNION DISTINCT SELECT mpn_hits.product_id FROM ' . $this->table('cmteh_product') . ' mpn_hits WHERE mpn_hits.mpn_norm LIKE ?
-            ) OR x.name_norm LIKE ? OR x.brand_norm LIKE ?)';
-            array_push($params, $needle . '%', $needle . '%', '%' . $needle . '%', '%' . $needle . '%');
         }
         return [implode(' AND ', $where), $params];
     }
@@ -667,13 +692,18 @@ final class Catalog
         $managed = $projection['managed'];
         $priceStatus = $managed ? 'warehouse' : $row['price_status'];
         $availability = $row['effective_availability'];
+        // Correct the imported dimension-only title only while this exact legacy value remains.
+        $name = self::nativeText($row['name'], $data);
+        if ($row['slug'] === 'cat-9s-8009' && $row['sku'] === '9S-8009' && $name === '16-12') {
+            $name = 'Заглушка с шестигранной резьбой 9S-8009';
+        }
         if ($priceStatus === 'fixed' && (!is_finite($price) || $price < 0
             || ($price == 0 && ($data['confirm_zero_price'] ?? false) !== true)
             || !preg_match('/^[A-Z]{3}$/D', $row['currency'] ?? ''))) {
             $priceStatus = 'on_request';
         }
         return [
-            'id' => $row['source_id'], 'slug' => $row['slug'], 'title' => self::nativeText($row['name'], $data),
+            'id' => $row['source_id'], 'slug' => $row['slug'], 'title' => $name,
             'sku' => $row['sku'], 'mpn' => $row['mpn'],
             'brand' => self::nativeText($row['brand_name'] ?? '', isset($row['brand_data']) ? self::decode($row['brand_data']) : []),
             'brand_slug' => $row['brand_slug'] ?? '',

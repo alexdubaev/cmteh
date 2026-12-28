@@ -1,6 +1,7 @@
 <?php
 use Cmteh\ManagerLetter;
 require __DIR__.'/ManagerLetter.php';
+require_once __DIR__.'/../opencart/extension/cmteh/system/QuoteAttachment.php';
 require __DIR__.'/../opencart/extension/cmteh/system/SmtpMailer.php';
 $db = new PDO('sqlite::memory:');
 $db->exec('CREATE TABLE requests(number INTEGER PRIMARY KEY AUTOINCREMENT, request_key TEXT NOT NULL UNIQUE)');

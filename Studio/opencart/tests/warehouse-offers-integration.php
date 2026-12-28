@@ -116,6 +116,7 @@ try {
  $a=$run('warehouse.save',['expected_warehouse_version'=>0,'code'=>'SYN-A','name'=>'Synthetic A','city'=>'Synthetic city A','delivery_term'=>'2 days','address'=>'Private hidden'])['warehouse'];
  $b=$run('warehouse.save',['expected_warehouse_version'=>0,'code'=>'SYN-B','name'=>'Synthetic B','delivery_term'=>'5 days'])['warehouse'];
  $legacyBody=['consent'=>true,'request_key'=>Cmteh\LeadInput::uuid(),'name'=>'Synthetic legacy buyer','phone'=>'+70000000000','page_url'=>'http://localhost/request','request_items'=>[['product_id'=>'public-001','article'=>'00001','quantity'=>1]]];
+ $legacyBody['shown_terms']=[['shown_at'=>'2026-12-28T10:00:00.000Z','price'=>8450,'currency'=>'RUB','availability_status'=>'in_stock']];
  $titleUpdated=false;
  $writer=Database::connectFromOpenCart();
  $leadConnection=observingConnection("SELECT product_id FROM {$prefix}cmteh_product WHERE source_id IN", function () use ($writer, $prefix, &$titleUpdated): void {
@@ -126,6 +127,14 @@ try {
  check($legacySaved['status']===200,'Unmanaged canonical legacy submission remains supported before cutover');
  check($titleUpdated && $lead->find($legacySaved['body']['id'])['items'][0]['product_title']==='Current synthetic part',
      'Lead snapshots the product title after taking the native product mutex');
+ $ordinary=$lead->find($legacySaved['body']['id'])['items'][0];
+ check(($legacySaved['body']['terms_changed']??false) && $ordinary['unit_price']==='9999.00'
+     && $ordinary['availability_status']==='out_of_stock' && $ordinary['offer_id']===''
+     && str_contains($ordinary['catalog_terms'],'8450.00 RUB') && str_contains($ordinary['catalog_terms'],'в наличии')
+     && str_contains($ordinary['catalog_terms'],'2026-12-28T10:00:00.000Z')
+     && str_contains($ordinary['catalog_terms'],'9999.00 RUB') && str_contains($ordinary['catalog_terms'],'нет в наличии')
+     && (int)$pdo->query("SELECT quantity FROM {$prefix}product WHERE product_id=1")->fetchColumn()===10,
+     'Ordinary cart preserves client and server terms separately and never reserves stock');
  $state=$inventory->productState(1);
  $run('product.activate',['product_id'=>1,'expected_product_version'=>0,'expected_legacy_quantity'=>10,'expected_legacy_revision'=>$state['legacy_revision'],'confirmed'=>true,'allocations'=>[['warehouse_id'=>$a['warehouse_id'],'quantity'=>6,'expected_warehouse_version'=>1],['warehouse_id'=>$b['warehouse_id'],'quantity'=>4,'expected_warehouse_version'=>1]]]);
  $input=function(int $wid,array $extra=[]) use($inventory):array { $state=$inventory->productState(1); $bal=$inventory->balances(['product_id'=>1,'warehouse_id'=>$wid])['rows'][0]; return array_replace(['product_id'=>1,'warehouse_id'=>$wid,'expected_product_version'=>$state['version'],'expected_balance_version'=>$bal['version'],'expected_warehouse_version'=>1],$extra); };
@@ -143,7 +152,10 @@ try {
  $run('offer.update',$input((int)$a['warehouse_id'],['price'=>'1000.10','published'=>true]));
  $base=['consent'=>true,'request_key'=>Cmteh\LeadInput::uuid(),'name'=>'Synthetic buyer','phone'=>'+70000000000','page_url'=>'http://localhost/request','request_items'=>[['product_id'=>'public-001','article'=>'00001','quantity'=>2]]];
  $send=fn(array $body)=>$lead->submit(json_encode($body,JSON_THROW_ON_ERROR),'192.0.2.40',['content-type'=>'application/json']);
+ unset($legacyBody['shown_terms']);
  $legacyReplay=$lead->submit(json_encode($legacyBody,JSON_THROW_ON_ERROR),'192.0.2.39',['content-type'=>'application/json']);
+ check(($legacyReplay['body']['terms_changed']??false) && $lead->find($legacySaved['body']['id'])['items'][0]===$ordinary,
+     'Replay after reload keeps the discrepancy and the original displayed terms');
  check($legacyReplay['status']===200 && $legacyReplay['body']['replayed'] && $legacyReplay['body']['id']===$legacySaved['body']['id'],'Committed legacy replay precedes the new warehouse requirement after cutover');
  $catalog->selectedProducts(['public-001']);
  check($send($base)['status']===409,'A new canonical managed legacy submission requires an explicit warehouse');
@@ -163,7 +175,7 @@ try {
  $replay=$warehouse($selected);
  check($replay['status']===200 && $replay['body']['replayed'] && $replay['body']['id']===$accepted['body']['id'] && $lead->find($accepted['body']['id'])===$saved,'Lost acknowledgement replay remains immutable after offer price change and hide');
  $stale=$selected; $stale['request_key']=Cmteh\LeadInput::uuid(); $rejected=$warehouse($stale);
- check($rejected['status']===409 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead")->fetchColumn()===2 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_outbox")->fetchColumn()===2 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_inventory")->fetchColumn()===2,'Stale first submission rolls back lead/items/job and snapshots');
+ check($rejected['status']===409 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead")->fetchColumn()===2 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_outbox")->fetchColumn()===2 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_inventory")->fetchColumn()===3,'Stale first submission rolls back lead/items/job and snapshots');
  $tampered=$selected; $tampered['request_key']=Cmteh\LeadInput::uuid(); $tampered['request_items'][0]['article']='00002';
  check($warehouse($tampered)['status']===409,'Selected SKU identity is exact and cannot be injected');
  $malformed=$selected; unset($malformed['request_items'][0]['offer_version']);
@@ -185,7 +197,7 @@ try {
   try {if($injected) $pdo->exec("ALTER TABLE {$prefix}cmteh_lead_inventory DROP FOREIGN KEY `{$failureConstraint}`, DROP COLUMN injected_failure");}
   finally {$pdo->exec('SET SESSION sql_mode='.$pdo->quote($originalSqlMode));}
  }
- check($failed['status']===503 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead")->fetchColumn()===2 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_item")->fetchColumn()===3 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_outbox")->fetchColumn()===2 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_inventory")->fetchColumn()===2,'Snapshot SQL failure rolls back the first header and all item/outbox writes');
+ check($failed['status']===503 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead")->fetchColumn()===2 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_item")->fetchColumn()===3 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_outbox")->fetchColumn()===2 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_inventory")->fetchColumn()===3,'Snapshot SQL failure rolls back the first header and all item/outbox writes');
  $children=[];
  try {
   $pdo->beginTransaction(); $pdo->query("SELECT product_id FROM {$prefix}product WHERE product_id=1 FOR UPDATE")->fetchAll();
@@ -200,7 +212,7 @@ try {
   do { $waiting=0; foreach($pdo->query('SHOW PROCESSLIST')->fetchAll(PDO::FETCH_ASSOC) as $session) if(str_contains((string)$session['Info'],"INSERT INTO {$prefix}cmteh_lead") || str_contains((string)$session['Info'],"FROM {$prefix}product WHERE product_id=")) $waiting++; if($waiting>=2) break; usleep(20000); } while(microtime(true)<$deadline);
   check($waiting===2,'Two selected RFQ connections are concurrently held on real native/header mutexes'); $pdo->commit();
   $results=[]; foreach($children as [, $pipes]) $results[]=json_decode(trim((string)fgets($pipes[1])),true,32,JSON_THROW_ON_ERROR);
-  check($results[0]['status']===200 && $results[1]['status']===200 && $results[0]['body']['id']===$results[1]['body']['id'] && $results[0]['body']['replayed']!==$results[1]['body']['replayed'] && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_inventory")->fetchColumn()===3 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_outbox")->fetchColumn()===3 && $inventory->productState(1)['reserved']===0,'Concurrent selected duplicate stores one immutable warehouse snapshot/job without reservation');
+  check($results[0]['status']===200 && $results[1]['status']===200 && $results[0]['body']['id']===$results[1]['body']['id'] && $results[0]['body']['replayed']!==$results[1]['body']['replayed'] && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_inventory")->fetchColumn()===4 && (int)$pdo->query("SELECT COUNT(*) FROM {$prefix}cmteh_lead_outbox")->fetchColumn()===3 && $inventory->productState(1)['reserved']===0,'Concurrent selected duplicate stores one immutable warehouse snapshot/job without reservation');
  } finally {
   if($pdo->inTransaction()) $pdo->rollBack();
   foreach($children as [$process,$pipes]) {foreach($pipes as $pipe) fclose($pipe);if(proc_get_status($process)['running']) proc_terminate($process);proc_close($process);}

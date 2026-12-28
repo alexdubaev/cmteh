@@ -129,6 +129,22 @@ try {
     $suggestions = $catalog->products(['q' => 'RE-568158', 'limit' => 2], includeTotal: false);
     expect($suggestions['total'] === 2 && array_column($suggestions['products'], 'id') === array_slice($rank, 0, 2),
         'Suggestions report only the returned rows and preserve the ranked order');
+    $catalog->save('product', array_replace($copy, [
+        'id' => 'ranking-text', 'slug' => 'ranking-text', 'title' => 'Комплект RE-568158', 'sku' => 'TEXT-ONLY', 'mpn' => null,
+    ]));
+    $mixed = ['q' => 'RE-568158', 'brand' => 'john-deere', 'limit' => 6];
+    $expected = [...$rank, 'ranking-text'];
+    expect(array_column($catalog->products($mixed, false)['products'], 'id') === $expected
+        && array_column($catalog->products($mixed)['products'], 'id') === $expected
+        && $catalog->products(['q' => 'пле-кт', 'brand' => 'john-deere'], false)['total'] === 1
+        && $catalog->products(['q' => 'недоступно'], false)['total'] === 0,
+        'Suggestions fill from normalized Cyrillic and text-only matches after ranked prefixes, applying public filters');
+    $brandQuery = ['q' => 'hn-dee', 'limit' => 3];
+    $brandMatches = $catalog->products($brandQuery);
+    expect($brandMatches['total'] >= 4
+        && $catalog->products($brandQuery, false)['products'] === $brandMatches['products']
+        && $catalog->products($brandQuery + ['page' => 2], false)['products'] === $catalog->products($brandQuery + ['page' => 2])['products'],
+        'Infix brand matches retain page boundaries and order with or without totals');
     $exactOnly = $catalog->checkList([['article' => 'RE568158', 'quantity' => 1]]);
     expect(array_column($exactOnly['rows'][0]['products'], 'id') === ['mock-11'],
         'Batch excludes prefix and MPN offers even when search finds them');
@@ -218,6 +234,15 @@ try {
         $uniqueRows[] = ['article' => $sku, 'quantity' => $i + 1];
     }
     $thousand = $catalog->checkList($uniqueRows);
+    $first = $catalog->relationChoices('000-batch', 'batch-0');
+    $second = $catalog->relationChoices('000-batch', 'batch-0', 2);
+    $selection = $catalog->relationLabels(['batch-999', 'missing', 'batch-2']);
+    expect(count($first['items']) === 20 && $first['more'] && $first['items'][0]['id'] === 'batch-1'
+        && $second['items'][0]['id'] === 'batch-21' && count($selection) === 2
+        && str_contains($selection['batch-999'], '000BATCH0999')
+        && $catalog->relationChoices('batch-999', '')['items'][0]['id'] === 'batch-999'
+        && $catalog->relationChoices('', '') === ['items' => [], 'more' => false],
+        'Editor searches bounded pages, excludes the current product and resolves saved IDs outside the first page');
     expect(count($thousand['rows']) === 1000 && !$thousand['partial']
         && $thousand['rows'][0]['products'][0]['id'] === 'batch-0'
         && $thousand['rows'][999]['products'][0]['id'] === 'batch-999'

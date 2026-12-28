@@ -34,9 +34,26 @@ final class StorefrontPages
     }
 
     /** Pages left over from the old platform: kept reachable, hidden from search. */
+    // Collapse imported navigation stubs directly to their live destinations, including from old 301s.
+    public const SUCCESSORS = [
+        '/storeland-analogi' => '/brand/milequip',
+        '/storeland-arhiv-statey' => '/articles',
+        '/storeland-lenta-novostey' => '/articles',
+        '/storeland-materialy-smi' => '/articles',
+        '/storeland-novosti-magazina' => '/articles',
+        '/storeland-akcii' => '/storeland-luchshee-predlozhenie',
+        '/storeland-rekomenduem' => '/storeland-luchshee-predlozhenie',
+    ];
+    private const SELECTIONS = [
+        'storeland-luchshee-predlozhenie' => ['Предложения по запчастям', 'Откройте карточку детали, чтобы проверить цену и доступные варианты поставки. Стоимость и срок поставки подтвердит менеджер.'],
+        'storeland-hity-prodazh' => ['Популярные запчасти', 'Подборка деталей из каталога СМ ТЕХНО. Перед заказом сверьте артикул и модель техники.'],
+        'storeland-novinki' => ['Пополнения каталога', 'Детали, добавленные в каталог запчастей. Условия поставки указаны в карточках товаров.'],
+        'storeland-tovary-na-glavnoy' => ['Запчасти с витрины СМ ТЕХНО', 'Здесь собраны детали, которые размещались на главной странице. Перейдите к нужному артикулу или отправьте список для расчёта.'],
+    ];
+
     public static function archived(string $slug): bool
     {
-        return str_starts_with($slug, 'storeland-');
+        return str_starts_with($slug, 'storeland-') && !isset(self::SELECTIONS[$slug]);
     }
 
     public function record(string $path): ?array
@@ -317,6 +334,11 @@ final class StorefrontPages
                 $slug = substr($path, 1);
                 $model['slug'] = $slug;
                 $model['content'] = self::htmlFields($record);
+                if (isset(self::SELECTIONS[$slug])) {
+                    [$title, $intro] = self::SELECTIONS[$slug];
+                    $record['title'] = $model['content']['title'] = $model['content']['h1'] = $meta['title'] = $title;
+                    $model['content']['intro'] = $meta['description'] = $intro;
+                }
                 if (self::archived($slug)) {
                     $meta['robots'] = 'noindex,follow';
                 }
@@ -397,6 +419,9 @@ final class StorefrontPages
         for ($key = $selected; isset($index[$key]) && !isset($seen[$key]); $key = $index[$key]['parent_slug'] ?? '') {
             $seen[$key] = true;
             $title = $index[$key]['title'];
+            if ($page === 'category' && $key === $selected && self::partHeading($title)) {
+                $title = $model['category']['h1'] ?: $title;
+            }
             if (self::partHeading($title) && !($page === 'category' && $key === $selected)) continue;
             $url = $brand === '' ? '/category/' . rawurlencode($key)
                 : '/catalog?' . http_build_query(['brand' => $brand, 'category' => $key]);

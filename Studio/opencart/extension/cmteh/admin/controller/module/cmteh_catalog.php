@@ -185,6 +185,24 @@ final class CmtehCatalog extends Controller
         $type = is_string($type) && isset(self::TYPES[$type]) ? $type : 'product';
         $id = $_GET['id'] ?? '';
         $id = is_string($id) && mb_strlen($id) <= 160 ? $id : '';
+        if (($this->request->server['REQUEST_METHOD'] ?? '') === 'GET' && isset($_GET['relation_query'])) {
+            $this->response->addHeader('Content-Type: application/json; charset=utf-8');
+            $this->response->addHeader('Cache-Control: private, no-store');
+            if (!$canWrite || $type !== 'product') {
+                http_response_code(403);
+                $this->response->setOutput('{}');
+                return;
+            }
+            try {
+                $search = CatalogInput::text($_GET['relation_query'], 160, 'search');
+                $result = $catalog->relationChoices($search, $id, (int)$this->request->get('relation_page', 'int'));
+                $this->response->setOutput(json_encode($result, JSON_THROW_ON_ERROR));
+            } catch (InvalidArgumentException $exception) {
+                http_response_code(422);
+                $this->response->setOutput('{}');
+            }
+            return;
+        }
         $search = is_string($this->request->get['search'] ?? null) ? mb_substr($this->request->get['search'], 0, 128) : '';
         $status = is_string($this->request->get['status'] ?? null) && in_array($this->request->get['status'], ['', 'published', 'draft', 'archived'], true) ? $this->request->get['status'] : '';
         $page = (int) $this->request->get('page', 'int');
@@ -192,7 +210,7 @@ final class CmtehCatalog extends Controller
         $fields = [...self::TYPE_FIELDS[$type], 'seo_title', 'seo_description', 'canonical_url', 'sort_order', 'published_at', 'is_indexable', 'status'];
         $link = fn(array $params): string => $this->url->link(self::ROUTE, ['user_token' => $token] + $params, true);
         $choices = [];
-        foreach (['brand', 'category', 'product', 'page'] as $choiceType) {
+        foreach (['brand', 'category', 'page'] as $choiceType) {
             $choices[$choiceType] = $catalog->editorChoices($choiceType);
         }
         $record = $id === '' ? null : $catalog->editRecord($type, $id);
@@ -286,8 +304,10 @@ final class CmtehCatalog extends Controller
                 $targets[$choice['path']] = self::TYPES[$targetType] . ': ' . $choice['title'] . ($choice['status'] === 'published' ? '' : ' (скрыто)');
             }
         }
-        $relationOptions = ['source_id' => ['' => 'Выберите товар'], 'relation_type' => ['analog'=>'Аналог', 'oem_cross'=>'OEM-замена', 'compatible'=>'Совместимый', 'superseded_by'=>'Заменён товаром']];
-        foreach ($choices['product'] as $choice) if ($choice['id'] !== ($record['id'] ?? '')) $relationOptions['source_id'][$choice['id']] = $choice['title'];
+        $relationOptions = ['relation_type' => ['analog'=>'Аналог', 'oem_cross'=>'OEM-замена', 'compatible'=>'Совместимый', 'superseded_by'=>'Заменён товаром']];
+        if ($type === 'product' && $showForm) {
+            $relationOptions['source_id'] = $catalog->relationLabels(array_column($record['relations'] ?? [], 'source_id'));
+        }
         $blocks = [];
         foreach (['hero'=>'Обложка', 'categories'=>'Категории', 'products'=>'Товары', 'brands'=>'Бренды', 'order'=>'Порядок заказа', 'articles'=>'Статьи', 'sections'=>'Разделы'] as $key=>$label) {
             $value = ['key'=>$key, 'enabled'=>true, 'sort_order'=>count($blocks)*10, 'label'=>$label];

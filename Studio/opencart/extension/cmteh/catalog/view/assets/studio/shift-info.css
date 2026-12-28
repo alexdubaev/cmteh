@@ -48,6 +48,7 @@
 .shift-inner #main-content .info .info-rows.text dt { color: var(--ink); font-weight: 600; align-self: start }
 .shift-inner #main-content .info .info-card .info-rows div { grid-template-columns: 92px minmax(0,1fr) 42px; gap: 4px 12px; padding: 4px 0; min-height: 52px; font-size: 16px }
 .shift-inner #main-content .info .info-take { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 10px; background: none; color: #5d6469 }
+.shift-inner #main-content .info .info-take:focus-visible { outline: 3px solid #925300; outline-offset: 2px }
 .shift-inner #main-content .info .info-take:hover { background: #fff0bd; color: var(--ink) }
 .shift-inner #main-content .info .info-rest { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 16px 40px; align-items: center; margin-top: 30px; padding: 24px 28px; border-radius: 14px; background: var(--paper) }
 .shift-inner #main-content .info .info-rest b { font-size: 19px }

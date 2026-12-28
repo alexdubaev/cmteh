@@ -128,6 +128,10 @@ final class Storefront
                 $this->json(405, ['error' => 'Метод не поддерживается.'], ['Allow' => 'GET, HEAD']);
                 return;
             }
+            if (isset(StorefrontPages::SUCCESSORS[$path]) && $this->exists(StorefrontPages::SUCCESSORS[$path])) {
+                $this->redirect(StorefrontPages::SUCCESSORS[$path]);
+                return;
+            }
             if ($path === '/index.php' || isset($params['route']) || isset($params['_route_'])) {
                 $this->renderError(404);
                 return;
@@ -141,7 +145,7 @@ final class Storefront
                 }
                 $route = $this->catalog()->routes($path . '?' . $sourceQuery);
                 if (($route['status'] ?? null) === 301 && $route['target'] !== $path && $this->exists($route['target'])) {
-                    $this->redirect(StorefrontSeo::encodePath($route['target']));
+                    $this->redirect($this->successor($route['target']));
                     return;
                 }
                 $brandPage = $route === null ? $this->legacyBrandPage($path, $sourceQuery) : null;
@@ -206,7 +210,7 @@ final class Storefront
                     ? $this->catalog()->publicWarehouseOffers($ids)
                     : (object) array_map(static fn(array $product): array => array_intersect_key($product, array_flip([
                         'id', 'sku', 'title', 'slug', 'brand', 'price', 'currency', 'price_status', 'inventory_managed',
-                        ...($withPhotos ? ['main_image', 'main_image_card', 'main_image_url'] : []),
+                        ...($withPhotos ? ['main_image', 'main_image_card', 'main_image_url', 'availability_status'] : []),
                     ])), $this->catalog()->selectedProducts($ids));
                 $this->json(200, ['data' => $data], cache: 'no-store');
                 return;
@@ -377,8 +381,45 @@ final class Storefront
         $lead = new Lead($this->db(), DB_PREFIX, (int) $config->get('config_store_id'), (int) ($config->get('config_language_id') ?: 1));
         $headers = ['content-type' => $contentType, 'origin' => $origin];
         $address = $this->clientAddress();
-        $result = $warehouse ? $lead->submitWarehouse($raw, $address, $headers) : $lead->submit($raw, $address, $headers);
-        $this->submissionResponse('lead', $result);
+        $this->accept('lead', static fn() => $warehouse
+            ? $lead->submitWarehouse($raw, $address, $headers) : $lead->submit($raw, $address, $headers));
+    }
+
+    /** Keep the commit and receipt on the same side of a coordinated checkpoint.
+     * Each submission holds a shared lock, so independent buyers can still submit in parallel.
+     */
+    private function accept(string $kind, callable $submit): void
+    {
+        $private = Database::privateDir();
+        $registry = $private . '/manager-numbers.sqlite';
+        $guard = $private . '/submission.lock';
+        $local = in_array(parse_url(Database::siteUrl(), PHP_URL_HOST), ['localhost', '127.0.0.1', '[::1]'], true);
+        $lock = is_link($guard) ? false : @fopen($guard, 'c');
+        try {
+            if (!$lock || !flock($lock, LOCK_SH | LOCK_NB) || is_link($registry)
+                || (!$local && (!is_file($registry) || !is_writable($registry)))) {
+                $this->json(503, ['message' => 'Приём заявок временно приостановлен. Повторите отправку через минуту.'], ['Retry-After' => '60']);
+                return;
+            }
+            // Refuse a known busy or broken receipt store before committing a new request.
+            // Release promptly so a slow MySQL write never blocks another receipt or the worker.
+            if (is_file($registry)) {
+                try {
+                    $probe = new PDO('sqlite:' . $registry, null, null, [PDO::ATTR_TIMEOUT => 2]);
+                    $probe->exec('BEGIN IMMEDIATE');
+                    $probe->query('SELECT request_key, number FROM requests LIMIT 0')->closeCursor();
+                    $probe->exec('ROLLBACK');
+                } catch (Throwable $e) {
+                    $this->json(503, ['message' => 'Не удалось проверить нумерацию заявок. Повторите отправку через минуту.'], ['Retry-After' => '60']);
+                    return;
+                } finally {
+                    unset($probe);
+                }
+            }
+            $this->submissionResponse($kind, $submit());
+        } finally {
+            if ($lock) fclose($lock);
+        }
     }
 
     /** Resolve the public receipt against the mail worker's private, idempotent registry. */
@@ -416,7 +457,7 @@ final class Storefront
     {
         $route = $this->legacyRoute($path);
         if (($route['status'] ?? null) === 301 && $route['target'] !== $path && $this->exists($route['target'])) {
-            $this->redirect(StorefrontSeo::encodePath($route['target']));
+            $this->redirect($this->successor($route['target']));
             return;
         }
         $this->renderError(($route['status'] ?? null) === 410 ? 410 : 404);
@@ -438,8 +479,9 @@ final class Storefront
         $raw = file_get_contents('php://input', false, null, 0, $limit + 1);
         if ($raw === false || strlen($raw) > $limit) { $this->json(413, ['error' => 'Список слишком большой.']); return; }
         if ($path === '/api/quote') {
-            $result = (new Quote($this->db(), DB_PREFIX))->submit($raw, $this->clientAddress(), ['content-type' => $type]);
-            $this->submissionResponse('quote', $result); return;
+            $this->accept('quote', fn() => (new Quote($this->db(), DB_PREFIX))
+                ->submit($raw, $this->clientAddress(), ['content-type' => $type]));
+            return;
         }
         $limited = (new Quote($this->db(), DB_PREFIX))->listCheckLimit($this->clientAddress());
         if ($limited !== null) {
@@ -464,7 +506,13 @@ final class Storefront
         $route = $this->legacyRoute($path);
 
         return ($route['status'] ?? null) === 301 && $route['target'] !== $path && $this->exists($route['target'])
-            ? StorefrontSeo::encodePath($route['target']) : null;
+            ? $this->successor($route['target']) : null;
+    }
+
+    private function successor(string $target): string
+    {
+        $successor = StorefrontPages::SUCCESSORS[$target] ?? null;
+        return $successor && $this->exists($successor) ? $successor : StorefrontSeo::encodePath($target);
     }
 
     private function legacyRoute(string $path): ?array
@@ -526,6 +574,8 @@ final class Storefront
 
     private function render(int $status, array $view, array $headers = [], string $cache = 'no-store'): void
     {
+        $view['localConcepts'] = getenv('CMTEH_LOCAL_SMOKE') === '1'
+            && in_array(parse_url(Database::siteUrl(), PHP_URL_HOST), ['localhost','127.0.0.1','[::1]'], true);
         $html = $this->registry->get('load')->view('extension/cmteh/storefront/layout', $view);
         $this->send($status, 'text/html; charset=utf-8', $html, $headers, $cache);
     }

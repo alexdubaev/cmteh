@@ -27,6 +27,7 @@ final class ManagerLetter
             $product = trim((string)($item['product_title'] ?? ''));
             if ($product !== '' && $product !== $item['article']) $line .= ' · '.$product;
             if (isset($item['unit_price'])) $line .= ' · '.$item['unit_price'].' '.($item['currency'] === 'RUB' ? '₽' : $item['currency']).' за шт.';
+            if (!empty($item['catalog_terms'])) $line .= "\n".$item['catalog_terms'];
             $items[] = $line;
         }
         if ($items) $fields['Запчасти'] = implode("\n",$items);
@@ -37,6 +38,16 @@ final class ManagerLetter
                 || !hash_equals($data['file_hash'],hash('sha256',$file['bytes']))
                 || !preg_match('~^[a-z0-9.+-]+/[a-z0-9.+-]+$~iD',$file['mime'])) throw new \RuntimeException('Invalid attachment');
             $fields['Файл'] = $file['filename'];
+            $verdict = QuoteAttachment::inspect(['file_hash'=>$data['file_hash']] + $file);
+            if ($verdict === 'table') {
+                $fields['Список из файла'] = $file['bytes'];
+                $file = null;
+            } elseif ($verdict !== 'clean') {
+                $fields['Карантин'] = ($verdict === 'infected' ? 'Антивирус обнаружил угрозу.' : 'Антивирусная проверка недоступна.')
+                    .' Файл сохранён без пересылки. Найдите расценку в админке по номеру записи. Не открывайте файл до проверки.';
+                $fields['Номер записи'] = $data['public_id'];
+                $file = null;
+            }
         }
         $plain = $title."\n";
         $html = '<div lang="ru" style="font:16px/1.5 Arial,sans-serif;color:#191c20;max-width:600px;margin:auto;border-top:5px solid #ffd12b;padding:18px"><strong style="font-size:24px">'.$title.'</strong>';

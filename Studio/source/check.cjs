@@ -1,5 +1,11 @@
 const {chromium}=require("playwright");const fs=require('node:fs');const assert=require("node:assert/strict");const run=async(fn)=>{let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});try{await fn(b)}finally{await b.close()}};
-const base="http://127.0.0.1:3196/";
+const origin=new URL(process.env.CMTEH_STUDIO_URL || "http://127.0.0.1:3196/");
+assert.equal(origin.protocol,"http:");
+assert.ok(["localhost","127.0.0.1","[::1]"].includes(origin.hostname) && !origin.username && !origin.password);
+const base=origin.origin+"/";
+const revision=require("node:child_process").spawnSync("git",["rev-parse","HEAD"],{cwd:__dirname,encoding:"utf8"});
+const scriptHash=require("node:crypto").createHash("sha256").update(fs.readFileSync(__filename)).digest("hex");
+console.log("Studio",base,"checkout",revision.status===0?revision.stdout.trim():"outside Git","check.cjs SHA-256",scriptHash);
 const opts={viewport:{width:1920,height:1080}};
 const fresh=async (b,opt=opts)=>{const p=await b.newPage(opt);p.on('pageerror',e=>console.log('ERR',e.message.slice(0,200)));p.on('response',r=>{if(r.status()>=400)console.log('HTTP',r.status(),r.url().slice(0,150))});p.on("console",e=>{if(e.type()==='error')console.log(e.text().slice(0,150))});await p.addInitScript(()=>localStorage.setItem("smtechno-cookie-notice","1"));return p};
 const load=async(p,id)=>{let r=await p.goto(base+'?studio='+id,{waitUntil:"domcontentloaded"});assert.equal(r.status(),200); await p.evaluate(async()=>{await document.fonts.ready; await Promise.all([...document.images].filter(el=>el.offsetWidth>0).map(img=>{img.loading='eager';return img.decode().catch(()=>null)}))}); await p.waitForTimeout(380)};
@@ -76,10 +82,11 @@ async function checkShiftNavigation(b) {
  assert.equal(await grid.locator('.product-art:visible').count(),await grid.locator('.product-card').count());
  assert.equal(await p.locator('.facet-form button[type=submit]').count(),0);
  const documentStart=await p.evaluate(()=>performance.timeOrigin);
+ if(!await p.locator('.facet-form [name=brand][value=john-deere]').isVisible()) await p.click('.facet-group[data-group=brand] .facet-more');
  await p.check('.facet-form [name=brand][value=john-deere]');
  await p.waitForURL(url=>url.searchParams.get('brand')==='john-deere');
  assert.deepEqual(await grid.locator('.product-meta span:first-child').evaluateAll(nodes=>[...new Set(nodes.map(el=>el.textContent))]),['John Deere']);
- await p.click('.facet-group[data-group=category] .facet-more');
+ if(!await p.locator('.facet-form [name=category][value=belts]').isVisible()) await p.click('.facet-group[data-group=category] .facet-more');
  await p.check('.facet-form [name=category][value=belts]');
  await p.waitForURL(url=>url.searchParams.get('category')==='belts'&&url.searchParams.get('brand')==='john-deere');
  assert(await p.locator('.catalog-grid .product-title').count()>0);
@@ -108,6 +115,7 @@ async function checkShiftNavigation(b) {
  assert.equal(new URL(p.url()).searchParams.get('category'),'belts');
  assert.equal(new URL(p.url()).searchParams.has('brand'),false);
  await p.click('.filter-disclosure > summary');
+ if(!await p.locator('.facet-form [name=brand][value=john-deere]').isVisible()) await p.click('.facet-group[data-group=brand] .facet-more');
  await p.check('.facet-form [name=brand][value=john-deere]');
  await p.waitForURL(url=>url.searchParams.get('brand')==='john-deere');
  assert(await p.locator('.facet-form').isVisible());

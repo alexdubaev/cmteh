@@ -106,6 +106,9 @@ final class LeadMail
                     $text .= '   Товар: ' . trim(($item['product_brand'] ?? '') . ' ' . ($item['product_title'] ?? ''))
                         . ' (артикул ' . ($item['product_sku'] ?? '') . ")\n";
                 }
+                if (!empty($item['catalog_terms'])) {
+                    $text .= '   ' . $item['catalog_terms'] . "\n";
+                }
                 if (!empty($item['offer_id'])) {
                     $price = $item['unit_price'] !== null ? $item['unit_price'] . ' ' . $item['currency'] . ' за шт.' : 'цена по запросу';
                     $text .= '   Склад: ' . $item['warehouse_name'] . ', ' . $item['warehouse_city'] . "; $price; срок: "
@@ -132,6 +135,7 @@ final class LeadMail
             . "Менеджер свяжется с вами в рабочее время.\n";
         $items = $lead['items'] ?? [];
         if ($items !== []) {
+            $text .= "Заявка не резервирует товар. Менеджер подтвердит цену, наличие и срок поставки.\n";
             $text .= "\nПозиции в заявке:\n";
             foreach (array_values($items) as $position => $item) {
                 $text .= ($position + 1) . '. ' . $item['article'] . ' — ' . $item['quantity'] . " шт.\n";

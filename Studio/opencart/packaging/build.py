@@ -50,6 +50,16 @@ def tree_files(root: Path) -> dict[str, Path]:
     return entries
 
 
+def vendor_archive() -> Path:
+    base = HERE / "dependencies"
+    archive = base / "vendor.zip"
+    if not archive.exists() and (base / "vendor").is_dir():
+        write_zip(archive, tree_files(base / "vendor"))
+    if not archive.is_file() or archive.is_symlink() or digest(archive) != (base / "vendor.sha256").read_text().strip():
+        raise ValueError("Install locked Composer dependencies and rebuild vendor.zip per packaging/README.md")
+    return archive
+
+
 def build(upstream: Path, output: Path, extension_only: bool = False) -> Path:
     verify_upstream(upstream)
     output.mkdir(parents=True, exist_ok=True)
@@ -67,6 +77,9 @@ def build(upstream: Path, output: Path, extension_only: bool = False) -> Path:
         extension.name: extension,
         "setup/open-cart.lock.json": HERE / "open-cart.lock.json",
         "setup/htaccess": HERE / "htaccess",
+        "setup/vendor.zip": vendor_archive(),
+        "setup/vendor.sha256": HERE / "dependencies" / "vendor.sha256",
+        "setup/composer.lock": HERE / "dependencies" / "composer.lock",
         "setup/seal.php": HERE / "seal.php",
         "INSTALL.md": HERE / "README.md",
     }
@@ -78,7 +91,12 @@ def build(upstream: Path, output: Path, extension_only: bool = False) -> Path:
             if path.is_file() and ((path.name.startswith(("import", "generate", "send-leads", "send-quotes")) or path.name in (
                 "cleanup-seed.php", "clean-sessions.php", "indexnow.php", "clean-product-texts.php", "publish-article.php"))):
                 files[f"cli/{path.name}"] = path
+    operations = ROOT.parent / "operations"
+    for source in sorted(operations.glob("*.php")):
+        if not source.name.endswith("-test.php"):
+            files["operations/" + source.name] = source
     write_zip(package, files)
+    print("Installer:", package, "files:", ", ".join(sorted(files)), "sha256:", digest(package))
     (output / f"{package.name}.sha256").write_text(f"{digest(package)}  {package.name}\n", encoding="ascii")
     return package
 

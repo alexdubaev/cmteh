@@ -478,8 +478,14 @@ def _quote_acceptance(runtime, package):
         code, page = reader.request(action(reader))
         require(code == 200 and "&lt;Quote&gt; Example" in page and "<Quote> Example" not in page
                 and filename in page and "В очереди" in page, "Native quote detail failed or leaked unescaped contact input.")
-        with reader.http.open(runtime.origin + html.unescape(action(reader, "download")), timeout=15) as response:
-            require(response.read() == original and response.headers.get_content_type() == "application/pdf"
+        require(reader.request(action(reader, "download"))[0] == 409
+                and reader.request(action(reader, "download"), b"", FORM)[0] == 409,
+                "Unverified PDF was released without explicit quarantine confirmation.")
+        quarantine = Request(runtime.origin + html.unescape(action(reader, "download")),
+                             b"confirm_quarantine=1", {"Content-Type": FORM})
+        with reader.http.open(quarantine, timeout=15) as response:
+            require(response.read() == original and response.headers.get_content_type() == "application/octet-stream"
+                    and response.headers.get("Content-Disposition", "").endswith(".quarantine")
                     and "no-store" in response.headers.get("Cache-Control", "")
                     and response.headers.get("X-Content-Type-Options") == "nosniff"
                     and response.headers.get("Content-Disposition", "").startswith("attachment;"),
@@ -976,6 +982,14 @@ def verify_media(runtime):
     return reports
 
 
+def receipt_checkpoint(runtime, mode, label):
+    source = ROOT.parent / "operations" / "checkpoint.php"
+    target = "/tmp/cmteh-checkpoint.php"
+    runtime.docker("cp", str(source), "web:" + target)
+    report = runtime.docker("exec", "-T", "web", "php", target, CONFIG, mode, label, capture=True)
+    return json.loads(report.stdout)
+
+
 def check_recovery(runtime, upstream, lead_id):
     inventory_token = uuid4().hex[:12]
     runtime.login((runtime.directory / "admin-password").read_text(encoding="ascii").strip())
@@ -984,7 +998,7 @@ def check_recovery(runtime, upstream, lead_id):
     finally:
         runtime.logout()
     archive = "export MYSQL_PWD=\"$(cat /runtime/db-root-password)\"; umask 077; "
-    dump = "mysqldump -uroot --single-transaction --no-tablespaces --set-gtid-purged=OFF cmteh_dev"
+    dump = "mysqldump -uroot --single-transaction --hex-blob --no-tablespaces --set-gtid-purged=OFF cmteh_dev"
     try:
         lead_visible(manager, lead_id)
         seeded = inventory_recovery_fixture(runtime, "seed", inventory_token)
@@ -996,8 +1010,13 @@ def check_recovery(runtime, upstream, lead_id):
         inventory_lead = advanced.get("lead_public_id", "")
         require(re.fullmatch(r"[A-Za-z0-9-]{20,40}", inventory_lead) is not None,
                 "Recovery fixture did not return a bounded synthetic lead ID.")
+        baseline = receipt_checkpoint(runtime, "capture", "baseline")
+        require(receipt_checkpoint(runtime, "exact", "baseline") == baseline, "Receipt checkpoint is unstable.")
         late = submit_lead(runtime, "после снимка")
         runtime.start(upstream, refresh=True)
+        after = receipt_checkpoint(runtime, "compare", "baseline")
+        require(after["added"] == 1 and after["high"] > baseline["high"],
+                "Late request was lost or numbering regressed after compatible rollback.")
         verified = inventory_recovery_fixture(runtime, "verify", inventory_token)
         require(verified.get("verified") is True, "Compatible update did not preserve post-backup inventory and RFQ snapshots.")
         lead_visible(manager, lead_id)

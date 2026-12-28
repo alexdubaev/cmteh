@@ -1,3 +1,4 @@
+import { withAttempts } from "./submission.mjs?v=20261228-1";
 import { pageUrl, reportSent } from "./tracking.mjs?v=20261211-1";
 import { MAX_QUANTITY, acknowledgeCart, articleKey, hasBrand, lineKey, normalizeQuantity, onCartChange, readCart, withCartWrite, writeCart } from "./cart.mjs?v=20261117-2";
 
@@ -173,14 +174,23 @@ function setupCart(cart) {
   let controller;
 
   async function updateItem(key, delta) {
-    await withCartWrite(() => {
+    const update = (attempts) => {
       const items = readCart();
       const index = items.findIndex((item) => lineKey(item) === key);
       if (index < 0) return;
       if (delta === null) items.splice(index, 1);
       else items[index].quantity = normalizeQuantity(items[index].quantity + delta);
+      if (!items.length) {
+        // A manually emptied cart ends the attempt. A later receipt must
+        // not subtract a freshly added copy of the same product.
+        attempts.clear();
+        for (const key of ["smtechno-pending-lead:request", "smtechno-pending-warehouse-lead-v1:request"]) {
+          clearSession(key, readSession(key));
+        }
+      }
       writeCart(items);
-    });
+    };
+    await withCartWrite(() => delta === null ? withAttempts("cart", update) : update());
   }
   async function review(item, offer) {
     await withCartWrite(() => {
@@ -255,6 +265,20 @@ function setupCart(cart) {
         totalsByCurrency.set(unit.currency, { ...unit, minor: (totalsByCurrency.get(unit.currency)?.minor ?? 0n) + lineMinor });
         priceMessage = money(unit) + " за шт." + (item.quantity > 1 ? " · " + money(unit, lineMinor) + " за " + item.quantity + " шт." : "");
       } else unpriced++;
+      const product = entry?.product;
+      if (document.body.matches(".studio.shift") && item.productId && !item.warehouseSelection
+          && product && !product.inventory_managed) {
+        const stock = { in_stock: "В наличии", on_request: "Под заказ", out_of_stock: "Нет в наличии" }[product.availability_status];
+        if (stock) {
+          priceMessage += " · " + stock;
+          entry.shown ??= {
+            shown_at: new Date().toISOString(),
+            price: unit ? Number(unit.minor) / Number(unit.scale) : null,
+            currency: unit?.currency ?? null,
+            availability_status: product.availability_status,
+          };
+        }
+      }
       if (priceMessage) body.append(element("small", priceMessage, "cart-price-label"));
       const qty = element("div", "", "qty");
       qty.append(quantityButton("Уменьшить количество " + label, "−", () => updateItem(key, -1)), element("b", item.quantity), quantityButton("Увеличить количество " + label, "+", () => updateItem(key, 1)));
@@ -341,6 +365,7 @@ function setupCart(cart) {
   return {
     refresh: () => { if (cart.isConnected) update(true); },
     verificationIssue,
+    displayedTerms: (items) => items.map((item) => entries.get(lineKey(item))?.shown ?? null),
   };
 }
 
@@ -364,6 +389,25 @@ function clearSession(key, expected) {
 }
 function parseSession(key) {
   try { return JSON.parse(readSession(key) || "{}") ?? {}; } catch { return {}; }
+}
+function prepareSubmission(pendingKey, hash, attempts = new Map(), shared = false) {
+  const valid = (value) => value?.fingerprint === hash && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value.key);
+  const previous = parseSession(pendingKey);
+  const legacy = valid(previous) && (!previous.shared || !shared) ? previous.key : null;
+  const key = attempts.get(hash) ?? legacy ?? crypto.randomUUID();
+  attempts.set(hash, key);
+  const pending = JSON.stringify({ fingerprint: hash, key, shared });
+  writeSession(pendingKey, pending);
+  return { key, pending };
+}
+function acknowledgeSubmission(items, pendingKey, pending, attempts) {
+  const { shared, key, fingerprint } = JSON.parse(pending);
+  if (shared && attempts.get(fingerprint) !== key) return true;
+  if (readSession(pendingKey) !== pending) return true;
+  if (!acknowledgeCart(items)) return false;
+  attempts.delete(fingerprint);
+  if (!readCart().length) attempts.clear();
+  return true;
 }
 async function fingerprint(payload) {
   const json = JSON.stringify(payload);
@@ -450,11 +494,13 @@ function setupLead(form, cartView) {
     result.hidden = message === "";
   }
   // PD-08: a visible success block with the next steps instead of one line of small text.
-  function showSuccess(id, withEmail) {
+  function showSuccess(id, withEmail, termsChanged) {
     const steps = element("ol", "", "form-success-steps");
     const phoneLink = document.querySelector('a[href^="tel:"]');
     for (const text of [
-      "Менеджер проверит позиции и подготовит ответ с ценой, наличием и сроком.",
+      ...(termsChanged ? ["Цена или наличие изменились. Менеджер согласует с вами новые условия."] : []),
+      rfq ? "Заявка не резервирует товар. Менеджер подтвердит цену, наличие и срок поставки."
+        : "Менеджер проверит позиции и подготовит ответ с ценой, наличием и сроком.",
       "Ответ придёт по телефону или email, которые вы указали. Менеджер свяжется с вами в рабочее время.",
       ...(withEmail ? ["Подтверждение отправляем на указанный email."] : []),
     ]) steps.append(element("li", text));
@@ -499,6 +545,23 @@ function setupLead(form, cartView) {
       form.querySelector(":invalid")?.focus();
       return;
     }
+    // Keep cart edits available during the POST. A separate lock serializes
+    // submissions through acknowledgement, including removal of sent rows.
+    if (!rfq || !navigator.locks) return send();
+    let started = false;
+    try {
+      await navigator.locks.request("smtechno-cart-submit", { ifAvailable: true }, (lock) => {
+        started = true;
+        if (!lock) return show("Заявка уже отправляется в другой вкладке. Дождитесь подтверждения в ней.", false);
+        return send();
+      });
+    } catch (error) {
+      if (started) throw error;
+      return send();
+    }
+  });
+
+  async function send() {
     const page_url = pageUrl();
     let items = [];
     if (rfq) {
@@ -559,6 +622,7 @@ function setupLead(form, cartView) {
       return;
     }
     const request_items = items.map(({ article, quantity, productId, offerId, offerVersion }) => ({ article, quantity, ...(productId ? { product_id: productId } : {}), ...(offerId ? { offer_id: offerId, offer_version: offerVersion } : {}) }));
+    const shown = rfq ? cartView?.displayedTerms(items) : null;
     // Preserve the original field order for pending hashes stored before migration.
     const payload = rfq
       ? { name, phone, email, company, message, request_items, page_url }
@@ -585,15 +649,20 @@ function setupLead(form, cartView) {
     for (const field of names) form.elements.namedItem(field).readOnly = true;
     try {
       const hash = await fingerprint(payload);
-      const previous = parseSession(pendingKey);
-      const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-      const key = previous.fingerprint === hash && uuid.test(previous.key) ? previous.key : crypto.randomUUID();
-      const pending = JSON.stringify({ fingerprint: hash, key });
-      writeSession(pendingKey, pending);
+      const attempt = rfq ? await withCartWrite(() => withAttempts("cart", (attempts, shared) => {
+        const identity = (rows) => JSON.stringify(rows.map((item) => [lineKey(item), item.quantity]));
+        return identity(readCart()) === identity(items) ? prepareSubmission(pendingKey, hash, attempts, shared) : null;
+      })) : prepareSubmission(pendingKey, hash);
+      if (!attempt) {
+        showSubmission("Корзина изменилась. Проверьте позиции и отправьте заявку ещё раз.", true);
+        return;
+      }
+      const { key, pending } = attempt;
       const response = await fetch(warehouse ? "/api/lead/warehouse" : "/api/lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request_key: key, ...payload, ...(website ? { website } : {}) }),
+        // A refresh may change display metadata. It must not change the retry key.
+        body: JSON.stringify({ request_key: key, ...payload, ...(shown?.some(Boolean) ? { shown_terms: shown } : {}), ...(website ? { website } : {}) }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
@@ -611,14 +680,14 @@ function setupLead(form, cartView) {
       }
       acknowledged = true;
       reportSent(type === "quick" ? "quick" : "lead", ["lead_sent"], { form: type });
-      if (rfq && !await withCartWrite(() => acknowledgeCart(items))) {
+      if (rfq && !await withCartWrite(() => withAttempts("cart", (attempts) => acknowledgeSubmission(items, pendingKey, pending, attempts)))) {
         showSubmission("Заявка принята. Номер: " + id + ". Хранилище браузера недоступно: корзина сохранена в этой вкладке, повторная отправка вернёт тот же номер.", false);
         return;
       }
       clearSession(pendingKey, pending);
       if (draftKey === submittedDraftKey && names.every((name) => form.elements.namedItem(name).value === original[name])) form.reset();
       clearSession(submittedDraftKey, savedDraft);
-      if (draftKey === submittedDraftKey) showSuccess(id, original.email.trim() !== "");
+      if (draftKey === submittedDraftKey) showSuccess(id, original.email.trim() !== "", body.terms_changed === true);
     } catch {
       showSubmission("Не удалось получить подтверждение. Попробуйте отправить заявку ещё раз.", true);
     } finally {
@@ -629,7 +698,7 @@ function setupLead(form, cartView) {
       progress.hidden = true;
       for (const field of names) form.elements.namedItem(field).readOnly = false;
     }
-  });
+  }
   const preparing = form.querySelector("[data-lead-preparing]");
   if (preparing) preparing.hidden = true;
 }

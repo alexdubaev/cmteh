@@ -75,8 +75,59 @@ trait CatalogAdmin
 
     public function editorChoices(string $type): array
     {
+        if ($type === 'product') throw new InvalidArgumentException('Для выбора товара используйте поиск.');
         [$sql,$params]=$this->choiceQuery($type);
         return $this->formatChoices($type,$this->run($sql . ' ORDER BY sort_order, native_id, id',$params)->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /** Fetch captions only for saved selections or one page of search results, including drafts. */
+    public function relationLabels(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter($ids, 'is_string')));
+        if (!$ids) return [];
+        // A product has at most 50 relations. The editor also re-renders rejected submissions.
+        $ids = array_slice($ids, 0, 100);
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $rows = $this->run('SELECT x.source_id, x.sku, d.name, p.status,
+                JSON_EXTRACT(x.data, \'$.native_edited\') AS native_edited
+            FROM ' . $this->table('cmteh_product') . ' x
+            JOIN ' . $this->table('product') . ' p USING (product_id)
+            JOIN ' . $this->table('product_description') . " d ON d.product_id = p.product_id AND d.language_id = ?
+            WHERE x.source_id IN ($marks)", [$this->languageId, ...$ids]);
+        $labels = [];
+        foreach ($rows as $row) {
+            $title = self::nativeText($row['name'], ['native_edited' => $row['native_edited'] === 'true']);
+            $labels[$row['source_id']] = $row['sku'] . ' — ' . $title . ((int)$row['status'] ? '' : ' (скрыто)');
+        }
+        return $labels;
+    }
+
+    public function relationChoices(string $search, string $exclude, int $page = 1): array
+    {
+        $search = CatalogInput::text($search, 160, 'search');
+        $needle = CatalogInput::normalize($search);
+        if ($search === '') return ['items' => [], 'more' => false];
+        $offset = (max(1, min(50000, $page)) - 1) * 20;
+        $where = 'x.source_id = ? OR x.sku = ?';
+        $params = [$this->languageId, $exclude, $search, $search];
+        if ($needle !== '') {
+            $where .= ' OR x.sku_norm LIKE ? OR x.mpn_norm LIKE ? OR x.name_norm LIKE ?';
+            array_push($params, $needle . '%', $needle . '%', '%' . $needle . '%');
+        }
+        $ids = $this->run('SELECT x.source_id FROM ' . $this->table('cmteh_product') . ' x
+            JOIN ' . $this->table('product') . ' p USING (product_id)
+            JOIN ' . $this->table('product_description') . " d ON d.product_id = p.product_id AND d.language_id = ?
+            WHERE x.source_id <> ? AND ($where)
+            ORDER BY x.source_id = ? DESC, x.sku_norm = ? DESC, x.product_id LIMIT 21 OFFSET $offset",
+            [...$params, $search, $needle])->fetchAll(PDO::FETCH_COLUMN);
+        $more = count($ids) > 20;
+        if ($more) array_pop($ids);
+        $labels = $this->relationLabels($ids);
+        $items = [];
+        foreach ($ids as $id) {
+            if (isset($labels[$id])) $items[] = ['id' => $id, 'label' => $labels[$id]];
+        }
+        return compact('items', 'more');
     }
 
     private function formatChoices(string $type,array $rows): array

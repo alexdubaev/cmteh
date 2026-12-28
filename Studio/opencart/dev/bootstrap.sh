@@ -28,6 +28,20 @@ if [ ! -f "$private/admin.php" ]; then
         $zip->close();
     '
     cp -a /var/www/upstream/upload/. "$root/"
+    # Use the exact dependency tree shipped in the installer, including during CLI installation.
+    php -r '
+        $path = "/runtime/vendor.zip";
+        $hash = trim(file_get_contents("/workspace/packaging/dependencies/vendor.sha256"));
+        $dest = "/var/www/html/system/storage/vendor";
+        $zip = new ZipArchive();
+        if (!hash_equals($hash, hash_file("sha256", $path)) || $zip->open($path, ZipArchive::RDONLY) !== true
+            || !rename($dest, "/var/www/upstream-vendor") || !$zip->extractTo($dest)) {
+            throw new RuntimeException("Cannot install locked dependencies");
+        }
+        $zip->close();
+        require $dest . "/autoload.php";
+        if (Twig\Environment::VERSION !== "3.32.1") throw new RuntimeException("Unexpected Twig");
+    '
     cp "$root/config-dist.php" "$root/config.php"
     cp "$root/admin/config-dist.php" "$root/admin/config.php"
     # Bind only the isolated test database. Check that it really is empty.
