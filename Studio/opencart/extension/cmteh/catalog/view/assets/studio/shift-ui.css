@@ -251,3 +251,8 @@ body:not(.shift) .shift-service { display:none }
 .studio.shift :is(#cart-order,#list-quote,#write-us,[data-entry]) { scroll-margin-block:16px 94px }
 .studio.shift .mobile-actions .mobile-action-request span { white-space:normal; line-height:1.15; text-align:center }
 @media(max-width:480px) { .studio.shift .request-line .order-thumb { width:42px; height:42px; margin-right:8px } }
+
+.studio.shift .yard .st-quick .st-max-bot { gap: 8px; }
+@media (max-width: 820px) {
+  .studio.shift .yard .st-quick .st-max-bot { flex-basis: 100%; justify-content: center; border-top: 1px solid #ffffff30; min-height: 48px; }
+}
