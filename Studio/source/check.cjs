@@ -164,6 +164,15 @@ run(async b=>{
          assert((await p.locator('#brands').boundingBox()).y < rect.y);
          assert((await p.locator('#units').boundingBox()).y > rect.y);
          await p.locator('#units a[href="/category/engine"]').click({trial:true});
+         const copy=first.locator('.part-code [data-copy]');
+         const code=first.locator('.part-code strong');
+         await p.context().grantPermissions(['clipboard-write'],{origin:origin.origin});
+         const codeWidth=(await code.boundingBox()).width;
+         await copy.click();
+         await first.locator('.copy-article-feedback:not(:empty)').waitFor({state:'attached'});
+         assert.equal(await first.locator('.copy-article-feedback').textContent(),'Артикул скопирован');
+         assert.equal((await code.boundingBox()).width,codeWidth,'copy feedback does not squeeze the SKU');
+         assert.equal((await first.boundingBox()).height,rect.height,'copy feedback does not grow the card');
          await p.evaluate(()=>scrollTo(0,0));
        }
        continue;

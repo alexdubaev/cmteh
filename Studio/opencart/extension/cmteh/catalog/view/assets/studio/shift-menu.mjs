@@ -34,6 +34,11 @@ function make(tag, name, ...children) {
   return node;
 }
 
+function categorySlug(link) {
+  const url = new URL(link.href);
+  return url.searchParams.get('category') ?? decodeURIComponent(url.pathname.split('/')[2] ?? '');
+}
+
 function setup(menu) {
   const header = menu.closest('.site-header');
   const summary = menu.querySelector('summary');
@@ -41,13 +46,17 @@ function setup(menu) {
   const [units, brands] = panel.querySelectorAll('section');
   const wide = matchMedia('(min-width:1000px)');
 
-  // The whole catalogue closes the list.
+  // Keep the full category tree in the catalogue filters, not the header.
   const all = units.querySelector('a[href="/catalog"]');
   all.textContent = 'Весь каталог';
-  units.append(all);
-  const links = [...units.querySelectorAll('a')];
-  const columns = links.length > 16 ? 3 : 2;
-  panel.classList.toggle('is-long', links.length > 16);
+  const roots = [...units.querySelectorAll('a')].filter(link => link !== all && !link.querySelector('span[aria-hidden]'));
+  const bySlug = new Map(roots.map(link => [categorySlug(link), link]));
+  const main = ['engine', 'hydraulics', 'transmission', 'fuel', 'cooling', 'filters',
+    'undercarriage', 'attachments', 'electrical', 'bearings', 'seals', 'belts']
+    .map(slug => bySlug.get(slug)).filter(Boolean);
+  const links = [...(roots.length <= 12 ? roots : main.length ? main : roots.slice(0, 12)), all];
+  units.replaceChildren(units.querySelector('strong'), ...links);
+  const columns = 2;
   units.style.setProperty('--columns', columns);
   units.style.setProperty('--rows', Math.ceil(links.length / columns));
   links.forEach((link, i) => link.style.setProperty('--i', i % Math.ceil(links.length / columns)));
@@ -127,7 +136,7 @@ function setup(menu) {
     text.textContent = link.dataset.text || '';
     let amounts = {};
     try { amounts = JSON.parse(link.dataset.by || '{}'); } catch {}
-    const slug = decodeURIComponent(new URL(link.href).searchParams.get('category') ?? link.pathname.split('/')[2] ?? '');
+    const slug = categorySlug(link);
     chips.replaceChildren(...Object.entries(amounts)
       .filter(([brand, count]) => count && names.has(brand))
       .sort((a, b) => b[1] - a[1]).slice(0, 5)
@@ -171,7 +180,6 @@ function setup(menu) {
       mark.style.transition = '';
     }
     if (!wide.matches) return;
-    if (panel.classList.contains('is-long')) return;
     const rest = () => links.forEach((link) => photo(link).catch(() => {}));
     setTimeout(() => (window.requestIdleCallback ?? setTimeout)(rest), 700);
   });
