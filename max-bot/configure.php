@@ -40,12 +40,16 @@ try {
         if (($hooks['subscriptions']??null)!==[]) stopSetup('Webhook already registered or status unknown. No changes.');
         $cfg['token']=$token;
         $cfg['secret']=bin2hex(random_bytes(32));
-    } elseif ($mode==='ai') {
+    } elseif ($mode==='ai'||$mode==='deepseek') {
         if (isset($cfg['ai'])) stopSetup('AI already configured. No changes.');
-        $folder=trim(fgets(STDIN,100));
+        if ($mode==='ai') {
+            $folder=trim(fgets(STDIN,100));
+            if (!preg_match('/^[a-z0-9-]{8,64}$/D',$folder)) stopSetup('Invalid folder');
+        }
         $key=trim(fgets(STDIN,1024));
-        if (!preg_match('/^[a-z0-9-]{8,64}$/D',$folder)||!preg_match('/^[!-~]{20,900}$/D',$key)) stopSetup('Invalid parameters');
-        $ai=compact('folder','key');
+        if (!preg_match('/^[!-~]{20,900}$/D',$key)) stopSetup('Invalid key');
+        if ($mode==='deepseek'&&!preg_match('/^sk-[a-zA-Z0-9_-]+$/D',$key)) stopSetup('Expected a DeepSeek API key');
+        $ai=$mode==='deepseek'?['provider'=>'deepseek','key'=>$key]:compact('folder','key');
         $test=new Adviser($ai,fn()=>true,Transport::request(...));
         if ($test->infer('Можно забрать самому?')!=='pickup') stopSetup('AI test failed. No changes.');
         $cfg['ai']=$ai;
