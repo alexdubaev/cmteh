@@ -136,12 +136,21 @@ run(async b=>{
  for(const id of ids){
  const p=await fresh(b,{...opts,reducedMotion:'reduce'}); p.setDefaultTimeout(7500);const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await load(p,id);
+ const maxBot=p.locator('.st-quick a[href="https://max.ru/id911018762027_1_bot"]');
+ assert.equal(await maxBot.count(),id==='shift'?1:0);
+ if(id==='shift'){
+   assert.equal(await maxBot.innerText(),'Бот в MAX');
+   assert(await maxBot.locator('img').evaluate(img=>img.naturalWidth>0));
+   assert.equal(await maxBot.getAttribute('target'),'_blank');
+   assert.match(await maxBot.getAttribute('rel'),/\bnoopener\b/);
+ }
  assert.equal(await p.locator('h1').count(),1);
  assert.equal(await p.locator('footer.site-footer').count(),1);
  assert((await p.locator('main > div,main > section').count()) >= 8);
  for(const width of [320,390,640,768,820,1024,1025,1280,1366,1440,1680,1920]){
    await p.setViewportSize({width,height:width>1200?1080:844});
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width,id+' width '+width);
+   if(id==='shift') await maxBot.click({trial:true});
    if(width===390||width===820){
      const menu=p.locator('.catalog-menu summary');
      if(id==='shift'){
