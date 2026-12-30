@@ -93,6 +93,23 @@ try {
     check(!$hook->quota('test'));
     for ($i=0;$i<90;$i++) check($hook->quota('other'.$i));
     check(!$hook->quota('final'));
+    $dsCalls=0;
+    $ds=new Adviser(['provider'=>'deepseek','key'=>'test-only'],fn()=>true,
+        function($url,$auth,$body)use(&$dsCalls) {
+            $dsCalls++;
+            check($url==='https://api.deepseek.com/chat/completions'&&$auth==='Bearer test-only');
+            check($body['model']==='deepseek-flash'&&$body['thinking']['type']==='disabled'&&$body['max_tokens']===24);
+            check($body['messages'][1]['content']==='можно забрать самому');
+            return ['choices'=>[['finish_reason'=>$dsCalls===2?'length':'stop',
+                'message'=>['content'=>$dsCalls===3?'Цена 1 ₽':'pickup']]]];
+        });
+    $question='Александр, можно забрать самому?';
+    check($ds->infer('Можно забрать самому +79110000000?')===null&&$dsCalls===0);
+    check($ds->infer($question)==='pickup');
+    check($ds->infer($question)===null&&$ds->infer($question)===null&&$dsCalls===3);
+    $blocked=new Adviser(['provider'=>'deepseek','key'=>'fixture'],fn()=>false,fn()=>throw new RuntimeException());
+    check($blocked->infer($question)===null);
+    echo "PASS: DeepSeek request, filtered words, output allowlist, truncation and quota\n";
     echo "PASS: MAX events, consent and LeadInput, search, list, delivery/pickup, retries, expiry, AI boundaries\n";
 } finally {
     unset($hook,$db,$adviser,$press,$say);
