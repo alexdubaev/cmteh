@@ -36,6 +36,12 @@ final class Shop
         return $rows;
     }
 
+    public function batch(array $codes): array
+    {
+        $catalog=new Catalog($this->connect(),DB_PREFIX);
+        return $catalog->checkList(array_map(fn($sku)=>['article'=>$sku,'quantity'=>1],$codes))['rows'];
+    }
+
     public function submit(array $lead): array
     {
         return (new Lead($this->connect(),DB_PREFIX))->submit(json_encode($lead,JSON_THROW_ON_ERROR),

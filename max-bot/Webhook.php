@@ -6,8 +6,11 @@ namespace Cmteh\MaxBot;
 use PDO;
 require_once __DIR__.'/Services.php';
 
+require_once __DIR__.'/ScanQueue.php';
+
 final class Webhook
 {
+    use ScanQueue;
     private PDO $db;
 
     public function __construct(private string $dir,private string $secret,private \Closure $send,private \Closure $handler)
@@ -17,6 +20,7 @@ final class Webhook
             CREATE TABLE IF NOT EXISTS session(user TEXT PRIMARY KEY, expires INTEGER, data TEXT);
             CREATE TABLE IF NOT EXISTS event(id TEXT PRIMARY KEY, user TEXT, expires INTEGER, reply TEXT);
             CREATE INDEX IF NOT EXISTS event_owner ON event(user);
+            CREATE TABLE IF NOT EXISTS scan(user TEXT PRIMARY KEY, uid INTEGER, id TEXT, expires INTEGER, reply TEXT);
             CREATE TABLE IF NOT EXISTS budget(scope TEXT PRIMARY KEY, expires INTEGER, hits INTEGER);');
     }
 
@@ -42,7 +46,7 @@ final class Webhook
 
     public function prune(): void
     {
-        foreach (['event','session','budget'] as $table) $this->sql("DELETE FROM $table WHERE expires<=?",[time()]);
+        foreach (['event','session','budget','scan'] as $table) $this->sql("DELETE FROM $table WHERE expires<=?",[time()]);
     }
 
     public static function authorized(string $key,string $secret): bool
@@ -55,7 +59,7 @@ final class Webhook
         $type=$u['update_type']??'';
         $t=$u['timestamp']??0;
         if (!is_int($t)||$t<1) return;
-        $callback=null; $payload=''; $text=''; $file=false;
+        $callback=null; $payload=''; $text=''; $file=[];
         if (in_array($type,['bot_started','bot_stopped','dialog_removed','dialog_cleared'],true)) {
             $person=$u['user']??null; $id=(string)$t; $text='/start';
         } elseif (in_array($type,['message_created','message_callback'],true)) {
@@ -68,7 +72,7 @@ final class Webhook
             } else {
                 $person=$msg['sender']??null;
                 $body=$msg['body']??[]; $id=$body['mid']??''; $text=$body['text']??'';
-                $file=!empty($body['attachments']);
+                $file=$body['attachments']??[];
             }
         } else return;
         $uid=$person['user_id']??0;
@@ -81,6 +85,7 @@ final class Webhook
             $this->prune();
             if (in_array($type,['bot_stopped','dialog_removed','dialog_cleared'],true)) {
                 $this->sql('DELETE FROM session WHERE user=?',[$user]);
+                $this->sql('DELETE FROM scan WHERE user=?',[$user]);
                 $this->sql("UPDATE event SET reply='' WHERE user=?",[$user]);
                 return;
             }
@@ -95,10 +100,12 @@ final class Webhook
                 $raw=$this->sql('SELECT data FROM session WHERE user=?',[$user])->fetchColumn();
                 $state=$raw===false?[]:json_decode($raw,true,32,JSON_THROW_ON_ERROR);
                 $bot=($this->handler)(fn()=>$this->quota($user));
+                $previousJob=$state['job']??null;
                 $reply=$bot->reply($state,$text,$payload,$file);
                 $pending=json_encode($reply,JSON_THROW_ON_ERROR);
                 $this->db->beginTransaction();
                 try {
+                    if ($previousJob===null||$previousJob!==($state['job']??null)) $this->queue($state,$user,$uid);
                     // New actions supersede old pending responses, including any previous contact previews.
                     $this->sql("UPDATE event SET reply='' WHERE user=? AND reply<>''",[$user]);
                     $this->sql('REPLACE INTO session VALUES(?,?,?)',[$user,time()+1800,json_encode($state,JSON_THROW_ON_ERROR)]);
@@ -109,6 +116,7 @@ final class Webhook
                     throw $e;
                 }
             }
+            if (isset($state['job'])&&$previousJob!==$state['job']) $this->wake();
             ($this->send)('/messages?user_id='.$uid,json_decode($pending,true,32,JSON_THROW_ON_ERROR));
             $this->sql("UPDATE event SET reply='',expires=? WHERE id=?",[time()+86400,$event]);
         } finally {
