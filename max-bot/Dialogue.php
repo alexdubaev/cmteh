@@ -6,10 +6,12 @@ namespace Cmteh\MaxBot;
 require_once __DIR__.'/Company.php';
 
 require_once __DIR__.'/ScanDialogue.php';
+require_once __DIR__.'/ManagerDialogue.php';
+require_once __DIR__.'/ManagerRelay.php';
 
 final class Dialogue
 {
-    use ScanDialogue;
+    use ScanDialogue,ManagerDialogue;
     const SITE='https://cmteh.ru/';
     const BOT='id911018762027_1_bot';
     const MENU=['menu'=>'Меню'];
@@ -18,7 +20,7 @@ final class Dialogue
 
     public function __construct(private \Closure $search,private \Closure $submit,private \Closure $infer) {}
 
-    public function reply(array &$state,string $text='',string $payload='',array $attachment=[]): array
+    public function reply(array &$state,string $text='',string $payload='',array $attachment=[],?string $continuation=null): array
     {
         $this->s=&$state;
         if ($payload!=='') {
@@ -26,6 +28,13 @@ final class Dialogue
             if ($action===null) return ['text'=>'Эта кнопка устарела. Используйте последнее сообщение или напишите «Меню».'];
             return $this->button($action);
         }
+        if ($continuation!==null&&$this->deliverQuestion) {
+            if (($state['mode']??'')==='manager'&&($state['desk']['ticket']??'')!==$continuation) {
+                return $this->showQuestion('Уже есть другой черновик. Завершите его и повторите ответ. Текущее сообщение не добавлено.');
+            }
+            if (($state['mode']??'')!=='manager') $this->beginQuestion(null,$continuation);
+        }
+        if (($state['mode']??'')==='manager') return $this->addQuestion($text,$attachment);
         if ($attachment) {
             $sources=[];
             foreach ($attachment as $a) {
@@ -94,6 +103,7 @@ final class Dialogue
     private function button(string $action): array
     {
         if (in_array($action,['scan','accept','discard','fix','preview','next','prev'],true)) return $this->scanButton($action);
+        if (str_starts_with($action,'desk-')) return $this->managerButton($action);
         if (str_starts_with($action,'faq-')) return $this->fact(substr($action,4));
         if (str_starts_with($action,'pick-')) return $this->card($this->s['choices'][(int)substr($action,5)]);
         switch ($action) {
@@ -114,6 +124,7 @@ final class Dialogue
                 $this->s['mode']='list';
                 return $this->view("Прикрепите файл или фото прямо в чат. Можно вставить текст. Заголовки и порядок столбцов не важны.\nSU64596 × 2\nR130753 × 1",self::UPLOAD,self::MENU);
             case 'manager':
+                if ($this->deliverQuestion) return $this->beginQuestion();
                 $this->s['mode']='question';
                 return $this->view('Напишите вопрос для менеджера. Можно также позвонить по номеру +7 (911) 921-22-14.',self::MENU);
             case 'check':
@@ -122,6 +133,7 @@ final class Dialogue
                 $this->s['mode']='model';
                 return $this->view('Напишите модель машины, серийный номер, если знаете, и какую деталь нужно заменить. Пришлите фото маркировки прямо в чат.',self::UPLOAD,self::MENU);
             case 'carry':
+                if ($this->deliverQuestion) return $this->beginQuestion($this->s['question']);
                 $this->s['task']=$this->s['question'];
                 return $this->fulfillment();
             case 'one':
@@ -177,7 +189,7 @@ final class Dialogue
     private function handoff(string $text,string $reason): array
     {
         $this->s['mode']='';
-        $this->s['question']=mb_substr($text,0,500);
+        $this->s['question']=$this->deliverQuestion?$text:mb_substr($text,0,500);
         return $this->view($reason,['carry'=>'Передать вопрос'],['model'=>'Подбор по модели'],self::MENU);
     }
 
