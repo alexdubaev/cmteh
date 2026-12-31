@@ -21,6 +21,10 @@ final class Webhook
             CREATE TABLE IF NOT EXISTS event(id TEXT PRIMARY KEY, user TEXT, expires INTEGER, reply TEXT);
             CREATE INDEX IF NOT EXISTS event_owner ON event(user);
             CREATE TABLE IF NOT EXISTS scan(user TEXT PRIMARY KEY, uid INTEGER, id TEXT, expires INTEGER, reply TEXT);
+            CREATE TABLE IF NOT EXISTS desk_attempt(operation TEXT PRIMARY KEY, owner TEXT, expires INTEGER);
+            CREATE TABLE IF NOT EXISTS desk_message(mid TEXT PRIMARY KEY, operation TEXT UNIQUE, route TEXT, side TEXT,
+                uid INTEGER, owner TEXT, ticket TEXT, expires INTEGER);
+            CREATE INDEX IF NOT EXISTS desk_owner ON desk_message(owner);
             CREATE TABLE IF NOT EXISTS budget(scope TEXT PRIMARY KEY, expires INTEGER, hits INTEGER);');
     }
 
@@ -46,7 +50,7 @@ final class Webhook
 
     public function prune(): void
     {
-        foreach (['event','session','budget','scan'] as $table) $this->sql("DELETE FROM $table WHERE expires<=?",[time()]);
+        foreach (['event','session','budget','scan','desk_message','desk_attempt'] as $table) $this->sql("DELETE FROM $table WHERE expires<=?",[time()]);
     }
 
     public static function authorized(string $key,string $secret): bool
@@ -59,6 +63,11 @@ final class Webhook
         $type=$u['update_type']??'';
         $t=$u['timestamp']??0;
         if (!is_int($t)||$t<1) return;
+        $relay=ManagerRelay::open($this->dir,$this->db,$this->send);
+        if ($type==='message_created') {
+            ManagerRelay::observeRoom($this->dir,$u['message']??[]);
+            if ($relay&&$relay->staff($u['message']??[],$this->dir)) return;
+        }
         $callback=null; $payload=''; $text=''; $file=[];
         if (in_array($type,['bot_started','bot_stopped','dialog_removed','dialog_cleared'],true)) {
             $person=$u['user']??null; $id=(string)$t; $text='/start';
@@ -84,6 +93,8 @@ final class Webhook
         try {
             $this->prune();
             if (in_array($type,['bot_stopped','dialog_removed','dialog_cleared'],true)) {
+                $this->sql('DELETE FROM desk_attempt WHERE owner=?',[$user]);
+                $this->sql('DELETE FROM desk_message WHERE owner=?',[$user]);
                 $this->sql('DELETE FROM session WHERE user=?',[$user]);
                 $this->sql('DELETE FROM scan WHERE user=?',[$user]);
                 $this->sql("UPDATE event SET reply='' WHERE user=?",[$user]);
@@ -101,7 +112,10 @@ final class Webhook
                 $state=$raw===false?[]:json_decode($raw,true,32,JSON_THROW_ON_ERROR);
                 $bot=($this->handler)(fn()=>$this->quota($user));
                 $previousJob=$state['job']??null;
-                $reply=$bot->reply($state,$text,$payload,$file);
+                $online=$relay&&$relay->available($uid);
+                $bot->connectManager($online?fn(array &$draft)=>$relay->deliver($uid,$user,$draft,$event):null,$relay?->route());
+                $thread=$online&&$type==='message_created'?$relay->conversation($msg,$uid):null;
+                $reply=$bot->reply($state,$text,$payload,$file,$thread);
                 $pending=json_encode($reply,JSON_THROW_ON_ERROR);
                 $this->db->beginTransaction();
                 try {
