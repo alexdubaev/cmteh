@@ -55,7 +55,14 @@ try {
     };
     $secret=bin2hex(random_bytes(24));
     $make=fn()=>new Dialogue(fn($q)=>[],$no,$no);
-    $hook=new Webhook($dir,$secret,$send,$make);
+    $started=0;
+    $hook=new Webhook($dir,$secret,$send,$make,function()use($dir,$secret,&$started) {
+        $stripe=hash_hmac('sha256','555',$secret)[0];
+        $handle=fopen($dir.'/lock-'.$stripe,'c');
+        expect(flock($handle,LOCK_EX|LOCK_NB));
+        fclose($handle);
+        $started++;
+    });
     $person=['user_id'=>555];
     $msg=['recipient'=>['chat_type'=>'dialog'],'sender'=>$person];
     $file=['type'=>'file','filename'=>'private.xlsx','payload'=>['url'=>'https://i.oneme.ru/a?secret']];
@@ -75,7 +82,7 @@ try {
     $fail=true;
     $hook->drain($recognize);$fail=false;
     $hook->drain($recognize);$hook->drain($recognize);
-    expect($read===1&&str_contains($sent['text'],'В каталоге — 3')&&!str_contains($sent['text'],'FAKE99'));
+    expect($started===1&&$read===1&&str_contains($sent['text'],'В каталоге — 3')&&!str_contains($sent['text'],'FAKE99'));
     expect(str_contains($sent['text'],'SU64596 × 2')&&str_contains($sent['text'],'1F-2771')&&str_contains($sent['text'],'ZZ000'));
     $press('Исправить');
     $hook->process(['update_type'=>'message_created','timestamp'=>1,'message'=>$msg+['body'=>['mid'=>uniqid(),'text'=>'Удалить 2']]]);

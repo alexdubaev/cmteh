@@ -13,7 +13,7 @@ final class Webhook
     use ScanQueue;
     private PDO $db;
 
-    public function __construct(private string $dir,private string $secret,private \Closure $send,private \Closure $handler)
+    public function __construct(private string $dir,private string $secret,private \Closure $send,private \Closure $handler,private ?\Closure $startWorker=null)
     {
         $this->db=new PDO('sqlite:'.$dir.'/state.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
         $this->db->exec('PRAGMA busy_timeout=2000; PRAGMA secure_delete=ON;
@@ -116,11 +116,15 @@ final class Webhook
                     throw $e;
                 }
             }
-            if (isset($state['job'])&&$previousJob!==$state['job']) $this->wake();
             ($this->send)('/messages?user_id='.$uid,json_decode($pending,true,32,JSON_THROW_ON_ERROR));
             $this->sql("UPDATE event SET reply='',expires=? WHERE id=?",[time()+86400,$event]);
         } finally {
             fclose($lock);
+        }
+        // Never let an exec child inherit the dialog lock it must reacquire to send the result.
+        if (isset($state['job'])&&$previousJob!==$state['job']) {
+            if ($this->startWorker) ($this->startWorker)();
+            else $this->wake();
         }
     }
 }
