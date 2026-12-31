@@ -5,8 +5,11 @@ namespace Cmteh\MaxBot;
 
 require_once __DIR__.'/Company.php';
 
+require_once __DIR__.'/ScanDialogue.php';
+
 final class Dialogue
 {
+    use ScanDialogue;
     const SITE='https://cmteh.ru/';
     const BOT='id911018762027_1_bot';
     const MENU=['menu'=>'Меню'];
@@ -15,7 +18,7 @@ final class Dialogue
 
     public function __construct(private \Closure $search,private \Closure $submit,private \Closure $infer) {}
 
-    public function reply(array &$state,string $text='',string $payload='',bool $attachment=false): array
+    public function reply(array &$state,string $text='',string $payload='',array $attachment=[]): array
     {
         $this->s=&$state;
         if ($payload!=='') {
@@ -23,12 +26,35 @@ final class Dialogue
             if ($action===null) return ['text'=>'Эта кнопка устарела. Используйте последнее сообщение или напишите «Меню».'];
             return $this->button($action);
         }
-        if ($attachment) return $this->view('Вложение из чата не передано менеджеру. Загрузите фото или список в форме на сайте и укажите контакт для ответа. Список можно также вставить текстом здесь.',self::UPLOAD,['list'=>'Вставить список'],self::MENU);
+        if ($attachment) {
+            $sources=[];
+            foreach ($attachment as $a) {
+                $url=$a['payload']['url']??'';
+                if (!in_array($a['type']??'',['image','file'],true)||!is_string($url)||!$url) continue;
+                $ext=strtolower(pathinfo((string)($a['filename']??''),PATHINFO_EXTENSION));
+                $sources[]=['url'=>$url,'ext'=>in_array($ext,['doc','ppt'],true)?$ext:''];
+            }
+            if ($sources) return $this->offerScan($sources);
+            unset($state['sources'],$state['job']);
+            return $this->view('Пришлите фото или документ со списком. Можно вставить текст.', ['discard'=>'Назад']);
+        }
         $text=trim($text);
-        if (mb_strlen($text)>3000) return $this->view('Сообщение слишком длинное. Отправьте список на сайте.',self::UPLOAD,self::MENU);
-        if ($text==='') return $this->view('Напишите артикул или вопрос.',self::MENU);
+
         if (preg_match('~^(?:/start|/menu|/cancel|меню|отмена|начать|привет|здравствуйте|добрый день)[!. ]*$~iu',$text)) return $this->button('menu');
+        if (($state['mode']??'')==='fix') return $this->editScan($text);
+        if (($state['mode']??'')==='scanning') {
+            return $this->view('Ещё проверяю список. Дождитесь результата или отмените обработку.', ['discard'=>'Отменить']);
+        }
+        if (in_array($state['mode']??'',['offer','preview'],true)) {
+            unset($state['job'],$state['sources'],$state['scan'],$state['mode']);
+        }
+        if (mb_strlen($text)>3000) return $this->offerScan([['text'=>$text]]);
+        if ($text==='') return $this->view('Напишите артикул или вопрос.',self::MENU);
         $mode=$state['mode']??'';
+        if (!in_array($mode,['phone','email','city','confirm'],true)&&
+            preg_match('~^\d+\s+(?:шт\.?\s+)?[\p{L}]+[-./]?\d|\b[a-z]+\d+\b.*\b[a-z]+\d+\b~iu',$text)&&!preg_match('~[;\n\t]~',$text)) {
+            return $this->offerScan([['text'=>$text]]);
+        }
         if ($mode==='city') {
             if (!preg_match("~^[\p{L}][\p{L} .’'0-9-]{1,79}$~u",$text)) return $this->view('Напишите только название города.', ['get'=>'Назад']);
             return $this->contact($text);
@@ -67,12 +93,13 @@ final class Dialogue
 
     private function button(string $action): array
     {
+        if (in_array($action,['scan','accept','discard','fix','preview','next','prev'],true)) return $this->scanButton($action);
         if (str_starts_with($action,'faq-')) return $this->fact(substr($action,4));
         if (str_starts_with($action,'pick-')) return $this->card($this->s['choices'][(int)substr($action,5)]);
         switch ($action) {
             case 'menu':
                 $this->s=[];
-                return $this->view("Здравствуйте! Это СМ ТЕХНО.\n\nПомогу найти запчасти для спецтехники и узнать цену.\nНапишите артикул, например SU64596, или пришлите список. Если номера нет, подберём по модели техники.",
+                return $this->view("Здравствуйте! Это СМ ТЕХНО.\n\nПомогу найти запчасти для спецтехники и узнать цену.\nНапишите артикул, например SU64596, или пришлите фото, Excel, PDF или другой список прямо в чат. Если номера нет, подберём по модели техники.",
                     ['app'=>'Открыть магазин'], ['search'=>'Найти запчасть','list'=>'Оценить список'],
                     ['model'=>'Подбор по модели или фото'], ['info'=>'О компании','manager'=>'Связь с менеджером']);
             case 'info':
@@ -85,7 +112,7 @@ final class Dialogue
                 return $this->view('Введите артикул или название детали. Дефис в артикуле можно пропустить.',self::MENU);
             case 'list':
                 $this->s['mode']='list';
-                return $this->view("Вставьте до 50 строк, по одной позиции в строке. Можно скопировать два столбца из Excel.\nSU64596 × 2\nR130753 × 1",self::UPLOAD,self::MENU);
+                return $this->view("Прикрепите файл или фото прямо в чат. Можно вставить текст. Заголовки и порядок столбцов не важны.\nSU64596 × 2\nR130753 × 1",self::UPLOAD,self::MENU);
             case 'manager':
                 $this->s['mode']='question';
                 return $this->view('Напишите вопрос для менеджера. Можно также позвонить по номеру +7 (911) 921-22-14.',self::MENU);
@@ -93,7 +120,7 @@ final class Dialogue
             case 'model':
                 if ($action==='check') $this->s['check']=$this->s['selected']['sku'];
                 $this->s['mode']='model';
-                return $this->view('Напишите модель машины, серийный номер, если знаете, и какую деталь нужно заменить. Фото шильдика можно отправить через форму на сайте.',self::UPLOAD,self::MENU);
+                return $this->view('Напишите модель машины, серийный номер, если знаете, и какую деталь нужно заменить. Пришлите фото маркировки прямо в чат.',self::UPLOAD,self::MENU);
             case 'carry':
                 $this->s['task']=$this->s['question'];
                 return $this->fulfillment();
@@ -117,7 +144,12 @@ final class Dialogue
                 if (!($result['status']===200 && isset($result['body']['id']))) {
                     return $this->view("Отправка не подтверждена. Попробуйте ещё раз или позвоните по номеру +7 (911) 921-22-14.",['send'=>'Повторить отправку'],['menu'=>'Отменить']);
                 }
+                $remaining=$this->s['scan']??null;
                 $this->s=[];
+                if ($remaining) {
+                    $this->s['scan']=$remaining;
+                    return $this->view('Заявка принята. Номер — '.$result['body']['id'].'. Продолжить со следующими позициями?', ['preview'=>'Остаток списка'],self::MENU);
+                }
                 return $this->view("Спасибо, заявка принята! Менеджер проверит условия и свяжется с вами.\nНомер заявки — ".$result['body']['id'],self::MENU);
         }
         throw new \LogicException('Unknown action');
@@ -198,14 +230,19 @@ final class Dialogue
     private function parseList(string $text): array
     {
         $lines=preg_split('~[\n;]+~u',$text,-1,PREG_SPLIT_NO_EMPTY);
-        if (count($lines)>50) return $this->view('В чате можно проверить до 50 строк. Для большого списка используйте форму.',self::UPLOAD,self::MENU);
+        if (count($lines)>50) return $this->offerScan([['text'=>$text]]);
         $items=[];
         foreach ($lines as $line) {
-            if (!preg_match('~^([\p{L}0-9./_-]{2,64}?)(?:(?:\s*[xх×*]\s*|\s+|,\s*)([1-9]\d{0,3})\s*(?:шт\.?)?)?$~iuD',trim($line),$m)) {
-                $this->s['mode']='list';
-                return $this->view('Проверьте строку '.(count($items)+1).'. Вставьте список заново в формате SU64596 × 2. Список не добавлен.',self::UPLOAD,self::MENU);
+            if (!preg_match('~^([\p{L}0-9./_-]{2,64})(?:(?:\s*[xх×*]\s*|\s+|,\s*)([1-9]\d{0,3})\s*(?:шт\.?)?)?$~iuD',trim($line),$m)) {
+                return $this->offerScan([['text'=>$text]]);
             }
+            if (!preg_match('~[0-9]~',$m[1]) || (isset($m[2])&&ctype_digit($m[1]))) return $this->offerScan([['text'=>$text]]);
             $rows=$this->matches($m[1],true);
+            if (!$rows&&!isset($m[2])&&preg_match('~^(.{2,})[хx]([1-9]\d{0,4})$~iuD',$m[1],$suffix)) {
+                $rows=$this->matches($suffix[1],true);
+                if (!$rows) return $this->offerScan([['text'=>$text]]);
+                $m=$suffix;
+            }
             $items[]=[count($rows)===1?$rows[0]:['sku'=>$m[1],'price'=>null,'manual'=>true],(int)($m[2]??1)];
         }
         return $this->review($items);
@@ -235,6 +272,9 @@ final class Dialogue
             return $this->view('Весь список не помещается в одну заявку. Новые строки не добавлены. Пришлите полный список через форму.',self::UPLOAD,self::MENU);
         }
         $this->s['mode']='review';
+        if (!empty($this->s['scan']['rows'])) {
+            return $this->view("Первая часть заявки\n".$this->summary()."\nОсталось позиций — ".count($this->s['scan']['rows']).". Их можно оформить после этой заявки.",['get'=>'Уточнить срок и цену'],['preview'=>'Остаток списка'],self::MENU);
+        }
         return $this->view("Состав заявки\n".$this->summary()."\nИтоговую стоимость и срок подтвердит менеджер.",['get'=>'Уточнить срок и цену'],['search'=>'Добавить деталь'],['menu'=>'Начать заново']);
     }
 
